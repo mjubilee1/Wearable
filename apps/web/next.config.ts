@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@nearby/shared"],
+  cacheComponents: true,
+  partialPrefetching: true,
+  outputFileTracingIncludes: {
+    "/*": ["./prisma/dev.db"],
+  },
 };
 
 export default nextConfig;

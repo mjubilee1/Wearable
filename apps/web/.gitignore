@@ -1,0 +1,4 @@
+.env
+.env*.local
+prisma/*.db
+prisma/*.db-journal

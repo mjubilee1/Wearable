@@ -1,6 +1,6 @@
 # ShipCrew
 
-The live site is the ShipCrew demo in [`apps/shipcrew`](apps/shipcrew). Nearby Hello remains in the repo and is no longer the Vercel target.
+The live site is ShipCrew. Vercel still builds `apps/web`, which now serves the ShipCrew app from [`apps/shipcrew`](apps/shipcrew). Nearby Hello remains in the repo.
 
 # Nearby Hello
 

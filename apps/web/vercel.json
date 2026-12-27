@@ -2,5 +2,5 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "installCommand": "cd ../.. && pnpm install",
-  "buildCommand": "cd ../.. && pnpm --filter @nearby/shared build && pnpm --filter @nearby/web build"
+  "buildCommand": "pnpm db:generate && pnpm exec prisma db push && pnpm db:seed && pnpm exec next build"
 }
