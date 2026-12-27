@@ -1,3 +1,7 @@
+# ShipCrew
+
+The live site is the ShipCrew demo in [`apps/shipcrew`](apps/shipcrew). Nearby Hello remains in the repo and is no longer the Vercel target.
+
 # Nearby Hello
 
 A privacy-first hyperlocal spatial intelligence platform. Nearby Hello uses

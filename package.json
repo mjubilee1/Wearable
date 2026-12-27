@@ -4,7 +4,8 @@
   "private": true,
   "packageManager": "pnpm@10.6.1",
   "scripts": {
-    "dev": "pnpm --parallel --filter @nearby/web --filter @nearby/api run dev",
+    "dev": "pnpm --filter shipcrew dev",
+    "dev:shipcrew": "pnpm --filter shipcrew dev",
     "dev:web": "pnpm --filter @nearby/web dev",
     "dev:api": "pnpm --filter @nearby/api dev",
     "dev:mobile": "pnpm --filter @nearby/mobile start",
@@ -12,7 +13,8 @@
     "dev:mobile:tunnel": "pnpm --filter @nearby/mobile start:tunnel",
     "dev:mobile:ios": "pnpm --filter @nearby/mobile ios:device",
     "dev:mobile:ios:rebuild": "pnpm --filter @nearby/mobile ios:device:rebuild",
-    "build": "pnpm --filter @nearby/shared --filter @nearby/api --filter @nearby/web run build",
+    "build": "pnpm --filter shipcrew build",
+    "build:nearby": "pnpm --filter @nearby/shared --filter @nearby/api --filter @nearby/web run build",
     "build:api": "pnpm --filter @nearby/shared --filter @nearby/api run build",
     "start": "pnpm --filter @nearby/api start",
     "lint": "pnpm -r run lint",
@@ -32,7 +34,10 @@
       "esbuild",
       "@firebase/util",
       "protobufjs",
-      "unrs-resolver"
+      "unrs-resolver",
+      "prisma",
+      "@prisma/client",
+      "@prisma/engines"
     ],
     "overrides": {
       "react": "19.2.3",

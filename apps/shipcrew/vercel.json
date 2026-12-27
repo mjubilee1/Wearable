@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "cd ../.. && pnpm install",
+  "buildCommand": "pnpm db:generate && pnpm exec prisma db push && pnpm db:seed && pnpm exec next build"
+}
