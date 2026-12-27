@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum JobStatus {
+  AWAITING_QUOTE
+  SCOPED
+  IN_PROGRESS
+  AUTOMATED_REVIEW
+  REVIEW_FAILED
+  FINAL_CHECK
+  DELIVERED
+}
+
+enum ChecklistCategory {
+  BUILD
+  TEST
+  SCREENSHOTS
+  CLIENT_NOTES
+}
+
+enum ReviewCheckType {
+  AI_CODE_REVIEW
+  TESTS
+  SECURITY_SCAN
+  CHECKLIST
+}
+
+enum PayoutStatus {
+  PENDING
+  PAID
+}
+
+model Client {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  company   String
+  createdAt DateTime @default(now())
+  jobs      Job[]
+}
+
+model Developer {
+  id             String       @id @default(cuid())
+  name           String
+  email          String       @unique
+  school         String
+  bio            String
+  jobsCompleted  Int          @default(0)
+  reviewPassRate Float        @default(0)
+  createdAt      DateTime     @default(now())
+  jobs           Job[]
+  submissions    Submission[]
+  payouts        Payout[]
+}
+
+model Job {
+  id            String          @id @default(cuid())
+  title         String
+  request       String
+  currentTools  String
+  links         String
+  deadline      DateTime?
+  status        JobStatus
+  spec          String?
+  clientNotes   String?
+  developerNotes String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  clientId      String
+  developerId   String?
+  client        Client          @relation(fields: [clientId], references: [id])
+  developer     Developer?      @relation(fields: [developerId], references: [id])
+  quote         Quote?
+  checklist     ChecklistItem[]
+  submissions   Submission[]
+  payout        Payout?
+}
+
+model Quote {
+  id           String   @id @default(cuid())
+  scope        String
+  clientPrice  Int
+  developerPay Int
+  accepted     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  jobId        String   @unique
+  job          Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
+
+model ChecklistItem {
+  id        String             @id @default(cuid())
+  title     String
+  category  ChecklistCategory
+  done      Boolean            @default(false)
+  sortOrder Int
+  jobId     String
+  job       Job                @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
+
+model Submission {
+  id          String        @id @default(cuid())
+  notes       String
+  createdAt   DateTime      @default(now())
+  jobId       String
+  developerId String
+  job         Job           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  developer   Developer     @relation(fields: [developerId], references: [id])
+  checks      ReviewCheck[]
+}
+
+model ReviewCheck {
+  id           String          @id @default(cuid())
+  type         ReviewCheckType
+  passed       Boolean
+  summary      String
+  feedback     String
+  submissionId String
+  submission   Submission      @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+}
+
+model Payout {
+  id          String       @id @default(cuid())
+  amount      Int
+  status      PayoutStatus @default(PENDING)
+  createdAt   DateTime     @default(now())
+  jobId       String       @unique
+  developerId String
+  job         Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  developer   Developer    @relation(fields: [developerId], references: [id])
+}

@@ -1,0 +1,28 @@
+import { setRole } from "@/lib/actions";
+import type { Role } from "@/lib/session";
+import { Button } from "@/components/ui/button";
+
+const ROLES: { id: Role; label: string }[] = [
+  { id: "client", label: "Client" },
+  { id: "developer", label: "Developer" },
+  { id: "admin", label: "Admin" },
+];
+
+export function RoleSwitcher({ role }: { role: Role }) {
+  return (
+    <form action={setRole} className="flex items-center gap-1 rounded-lg border border-border bg-background p-1">
+      {ROLES.map((item) => (
+        <Button
+          key={item.id}
+          type="submit"
+          name="role"
+          value={item.id}
+          size="sm"
+          variant={role === item.id ? "default" : "ghost"}
+        >
+          {item.label}
+        </Button>
+      ))}
+    </form>
+  );
+}
