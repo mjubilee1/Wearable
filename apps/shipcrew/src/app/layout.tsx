@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { Fraunces, Outfit } from "next/font/google";
 import { Suspense } from "react";
 import { AppFooter } from "@/components/app-footer";
@@ -20,18 +21,21 @@ export const metadata: Metadata = {
     default: "ShipCrew",
     template: "%s · ShipCrew",
   },
-  description: "Messy dev work, done. Flat price.",
+  description: "Release QA delivered as a verified outcome.",
   applicationName: "ShipCrew",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${outfit.variable} ${fraunces.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-background text-foreground">
+        <a href="#main-content" className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
+          Skip to content
+        </a>
         <Suspense fallback={<div className="h-16 border-b bg-card" />}>
           <AppHeader />
         </Suspense>
-        <main className="flex-1">{children}</main>
+        <main id="main-content" className="flex-1">{children}</main>
         <AppFooter />
       </body>
     </html>

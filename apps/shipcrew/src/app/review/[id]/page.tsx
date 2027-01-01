@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/page-skeleton";
@@ -6,11 +7,17 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CHECK_LABEL } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { DEFAULT_DEVELOPER_ID, getRole } from "@/lib/session";
 
 async function ReviewDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const submission = await prisma.submission.findUnique({
-    where: { id },
+  const role = await getRole();
+  if (role === "client") notFound();
+  const submission = await prisma.submission.findFirst({
+    where: {
+      id,
+      ...(role === "developer" ? { developerId: DEFAULT_DEVELOPER_ID } : {}),
+    },
     include: { job: true, developer: true, checks: true },
   });
   if (!submission) notFound();
@@ -31,10 +38,16 @@ async function ReviewDetail({ params }: { params: Promise<{ id: string }> }) {
         <AlertTitle>{passed ? "Automated review passed" : "Automated review failed"}</AlertTitle>
         <AlertDescription>
           {passed
-            ? "This job moved to the admin spot-check queue."
-            : "The job went back to the developer with the feedback below."}
+            ? "This submission moved to the human QA queue."
+            : "The assignment went back to the worker with the feedback below."}
         </AlertDescription>
       </Alert>
+
+      {role === "developer" ? (
+        <Link href={`/developer/jobs/${submission.job.id}`} className="inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-medium hover:bg-muted">
+          Return to assignment workspace
+        </Link>
+      ) : null}
 
       <Card>
         <CardHeader>

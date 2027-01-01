@@ -31,29 +31,21 @@ function delay(ms: number) {
 }
 
 function inferTitle(request: string) {
-  const cleaned = request.trim().replace(/\s+/g, " ");
-  if (cleaned.length <= 80) return cleaned;
-  return `${cleaned.slice(0, 77).trim()}…`;
+  const text = request.toLowerCase();
+  if (text.includes("checkout") || text.includes("payment")) return "Checkout release QA";
+  if (text.includes("cart") || text.includes("mobile")) return "Mobile cart release QA";
+  if (text.includes("signup") || text.includes("sign up")) return "Signup release QA";
+  if (text.includes("form") || text.includes("intake")) return "Form validation release QA";
+  if (text.includes("schedule") || text.includes("calendar")) return "Scheduling release QA";
+  return "Release candidate verification";
 }
 
 function quoteFor(request: string, tools: string) {
   const text = `${request} ${tools}`.toLowerCase();
-  if (text.includes("shopify") || text.includes("quickbooks")) {
-    return { clientPrice: 450, developerPay: 270 };
-  }
-  if (text.includes("wordpress") || text.includes("contact form")) {
-    return { clientPrice: 150, developerPay: 90 };
-  }
-  if (text.includes("zapier") || text.includes("automation") || text.includes("api")) {
-    return { clientPrice: 300, developerPay: 180 };
-  }
-  if (text.includes("stripe") || text.includes("checkout")) {
-    return { clientPrice: 400, developerPay: 240 };
-  }
-  if (text.includes("woocommerce") || text.includes("shipping")) {
-    return { clientPrice: 250, developerPay: 150 };
-  }
-  return { clientPrice: 275, developerPay: 165 };
+  const expanded = text.includes("mobile") || text.includes("checkout") || text.includes("payment");
+  return expanded
+    ? { clientPrice: 180, developerPay: 95 }
+    : { clientPrice: 120, developerPay: 65 };
 }
 
 export async function scopeJob(intake: IntakeInput): Promise<ScopedJob> {
@@ -67,21 +59,22 @@ export async function scopeJob(intake: IntakeInput): Promise<ScopedJob> {
     title,
     clientPrice,
     developerPay,
-    scope: `ShipCrew will deliver a finished fix for “${title}” using ${tools}. The work stays inside the current stack, includes a short handoff note, and ships only after automated review and an admin spot-check.`,
+    scope: `ShipCrew will run a bounded release-QA pass for “${title}” using an authorized fixture or staging environment. The delivery is a reproducible report with observed evidence, reviewed by an operator before the buyer sees it.`,
     spec: [
       `Goal: ${intake.request.trim()}`,
       `Current tools: ${tools}`,
       `Reference links: ${links}`,
       intake.deadline ? `Requested deadline: ${intake.deadline}` : "Deadline: flexible within the quoted window.",
-      "Constraints: do not replace the client's existing accounts; keep credentials in the client's tools; document every change.",
-      "Done means the original problem is resolved, the checklist is complete, and screenshots show the working result.",
+      "Authorization: fixture or buyer-authorized staging only; synthetic credentials and test data only.",
+      "Exclusions: no production access, arbitrary external browsing, source-code changes, account changes, or real payment actions.",
+      "Done means each acceptance criterion has an observed result, exact reproduction steps, expected versus actual behavior, severity, and a concise buyer-facing report.",
     ].join("\n"),
     checklist: [
-      { title: "Reproduce the issue or confirm the requested integration path", category: "BUILD" },
-      { title: "Implement the change in the client's existing tools", category: "BUILD" },
-      { title: "Verify the happy path and one failure path", category: "TEST" },
-      { title: "Capture before/after screenshots of the working result", category: "SCREENSHOTS" },
-      { title: "Write a plain-language note the client can follow", category: "CLIENT_NOTES" },
+      { title: "Confirm the fixture and synthetic test account are authorized", category: "BUILD" },
+      { title: "Run the defined happy path from a clean session", category: "TEST" },
+      { title: "Run one relevant failure or validation path", category: "TEST" },
+      { title: "Record observable evidence without secrets or personal data", category: "SCREENSHOTS" },
+      { title: "Write exact reproduction steps and a plain-language QA summary", category: "CLIENT_NOTES" },
     ],
   };
 }
@@ -103,10 +96,10 @@ export async function runAutomatedReview(input: {
     {
       type: "AI_CODE_REVIEW",
       passed: !thinNotes,
-      summary: thinNotes ? "Submission notes are too thin to review." : "Change summary is specific and reviewable.",
+      summary: thinNotes ? "The QA summary is too thin to review." : "The QA summary is specific and reviewable.",
       feedback: thinNotes
-        ? "Describe what changed, where it lives, and how the client can confirm it."
-        : "AI review found a coherent change summary that matches the scoped job.",
+        ? "Describe the tested flow, observed result, and how the buyer can reproduce it."
+        : "The deterministic fixture found a coherent QA summary that matches the scoped assignment.",
     },
     {
       type: "TESTS",
@@ -119,18 +112,18 @@ export async function runAutomatedReview(input: {
     {
       type: "SECURITY_SCAN",
       passed: !looksUnsafe,
-      summary: looksUnsafe ? "Possible secret material in developer notes." : "No credential leaks detected in the submission notes.",
+      summary: looksUnsafe ? "Possible secret language in worker notes." : "No credential trigger words detected in the submission notes.",
       feedback: looksUnsafe
-        ? "Remove passwords, API keys, or secrets from notes. Store credentials only in the client's tools."
-        : "Security scan did not find secrets or unsafe handling in the submitted notes.",
+        ? "Remove passwords, API keys, or secrets from the report and escalate through the operator."
+        : "This limited text heuristic found no credential terms. It is not a security scan.",
     },
     {
       type: "CHECKLIST",
       passed: checklistComplete,
       summary: `${input.checklistDone}/${input.checklistTotal} checklist items complete.`,
       feedback: checklistComplete
-        ? "Build, test, screenshot, and client-note steps are all checked off."
-        : "Complete every checklist item, including screenshots and the client note.",
+        ? "Authorization, test, evidence, and QA-report steps are all checked off."
+        : "Complete every acceptance item, including evidence and the QA report.",
     },
   ];
 }
