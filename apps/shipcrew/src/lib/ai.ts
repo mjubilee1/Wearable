@@ -38,22 +38,10 @@ function inferTitle(request: string) {
 
 function quoteFor(request: string, tools: string) {
   const text = `${request} ${tools}`.toLowerCase();
-  if (text.includes("shopify") || text.includes("quickbooks")) {
-    return { clientPrice: 450, developerPay: 270 };
-  }
-  if (text.includes("wordpress") || text.includes("contact form")) {
-    return { clientPrice: 150, developerPay: 90 };
-  }
-  if (text.includes("zapier") || text.includes("automation") || text.includes("api")) {
-    return { clientPrice: 300, developerPay: 180 };
-  }
-  if (text.includes("stripe") || text.includes("checkout")) {
-    return { clientPrice: 400, developerPay: 240 };
-  }
-  if (text.includes("woocommerce") || text.includes("shipping")) {
-    return { clientPrice: 250, developerPay: 150 };
-  }
-  return { clientPrice: 275, developerPay: 165 };
+  const expanded = text.includes("mobile") || text.includes("checkout") || text.includes("payment");
+  return expanded
+    ? { clientPrice: 180, developerPay: 95 }
+    : { clientPrice: 120, developerPay: 65 };
 }
 
 export async function scopeJob(intake: IntakeInput): Promise<ScopedJob> {
@@ -67,21 +55,22 @@ export async function scopeJob(intake: IntakeInput): Promise<ScopedJob> {
     title,
     clientPrice,
     developerPay,
-    scope: `ShipCrew will deliver a finished fix for “${title}” using ${tools}. The work stays inside the current stack, includes a short handoff note, and ships only after automated review and an admin spot-check.`,
+    scope: `ShipCrew will run a bounded release-QA pass for “${title}” using an authorized fixture or staging environment. The delivery is a reproducible report with observed evidence, reviewed by an operator before the buyer sees it.`,
     spec: [
       `Goal: ${intake.request.trim()}`,
       `Current tools: ${tools}`,
       `Reference links: ${links}`,
       intake.deadline ? `Requested deadline: ${intake.deadline}` : "Deadline: flexible within the quoted window.",
-      "Constraints: do not replace the client's existing accounts; keep credentials in the client's tools; document every change.",
-      "Done means the original problem is resolved, the checklist is complete, and screenshots show the working result.",
+      "Authorization: fixture or buyer-authorized staging only; synthetic credentials and test data only.",
+      "Exclusions: no production access, arbitrary external browsing, source-code changes, account changes, or real payment actions.",
+      "Done means each acceptance criterion has an observed result, exact reproduction steps, expected versus actual behavior, severity, and a concise buyer-facing report.",
     ].join("\n"),
     checklist: [
-      { title: "Reproduce the issue or confirm the requested integration path", category: "BUILD" },
-      { title: "Implement the change in the client's existing tools", category: "BUILD" },
-      { title: "Verify the happy path and one failure path", category: "TEST" },
-      { title: "Capture before/after screenshots of the working result", category: "SCREENSHOTS" },
-      { title: "Write a plain-language note the client can follow", category: "CLIENT_NOTES" },
+      { title: "Confirm the fixture and synthetic test account are authorized", category: "BUILD" },
+      { title: "Run the defined happy path from a clean session", category: "TEST" },
+      { title: "Run one relevant failure or validation path", category: "TEST" },
+      { title: "Record observable evidence without secrets or personal data", category: "SCREENSHOTS" },
+      { title: "Write exact reproduction steps and a plain-language QA summary", category: "CLIENT_NOTES" },
     ],
   };
 }

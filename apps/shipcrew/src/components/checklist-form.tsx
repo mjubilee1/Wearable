@@ -22,6 +22,7 @@ export function ChecklistForm({ items, editable }: { items: Item[]; editable: bo
                 type="submit"
                 className="mt-0.5 flex size-4 items-center justify-center rounded border border-input bg-background text-[10px]"
                 aria-pressed={item.done}
+                aria-label={`${item.done ? "Mark incomplete" : "Mark complete"}: ${item.title}`}
               >
                 {item.done ? "✓" : ""}
               </button>

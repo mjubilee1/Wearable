@@ -6,11 +6,17 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CHECK_LABEL } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { DEFAULT_DEVELOPER_ID, getRole } from "@/lib/session";
 
 async function ReviewDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const submission = await prisma.submission.findUnique({
-    where: { id },
+  const role = await getRole();
+  if (role === "client") notFound();
+  const submission = await prisma.submission.findFirst({
+    where: {
+      id,
+      ...(role === "developer" ? { developerId: DEFAULT_DEVELOPER_ID } : {}),
+    },
     include: { job: true, developer: true, checks: true },
   });
   if (!submission) notFound();
@@ -31,7 +37,7 @@ async function ReviewDetail({ params }: { params: Promise<{ id: string }> }) {
         <AlertTitle>{passed ? "Automated review passed" : "Automated review failed"}</AlertTitle>
         <AlertDescription>
           {passed
-            ? "This job moved to the admin spot-check queue."
+            ? "This submission moved to the human QA queue."
             : "The job went back to the developer with the feedback below."}
         </AlertDescription>
       </Alert>

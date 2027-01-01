@@ -6,12 +6,14 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate, money } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
-import { DEFAULT_CLIENT_ID } from "@/lib/session";
+import { DEFAULT_CLIENT_ID, requireRole } from "@/lib/session";
 
 async function ClientJobs() {
+  await requireRole("client");
   const [client, jobs] = await Promise.all([
     prisma.client.findUnique({ where: { id: DEFAULT_CLIENT_ID } }),
     prisma.job.findMany({
+      where: { clientId: DEFAULT_CLIENT_ID },
       orderBy: { updatedAt: "desc" },
       include: { quote: true, client: true },
     }),
@@ -21,11 +23,11 @@ async function ClientJobs() {
     <div className="mx-auto w-full max-w-6xl px-4 py-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-muted-foreground">Signed in as {client?.name} · demo shows every seeded job</p>
-          <h1 className="font-heading text-3xl font-semibold tracking-tight">Client jobs</h1>
+          <p className="text-sm text-muted-foreground">Signed in as {client?.name} · development fixture account</p>
+          <h1 className="font-heading text-3xl font-semibold tracking-tight">Release QA orders</h1>
         </div>
         <Link href="/submit" className={buttonVariants()}>
-          Submit a job
+          Submit work
         </Link>
       </div>
       <div className="mt-8 grid gap-4">

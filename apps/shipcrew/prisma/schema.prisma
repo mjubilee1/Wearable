@@ -9,12 +9,18 @@ datasource db {
 
 enum JobStatus {
   AWAITING_QUOTE
+  PENDING_SCOPE_REVIEW
+  QUEUED
   SCOPED
   IN_PROGRESS
   AUTOMATED_REVIEW
+  IN_REVIEW
   REVIEW_FAILED
+  CHANGES_REQUESTED
   FINAL_CHECK
   DELIVERED
+  ACCEPTED
+  CANCELED
 }
 
 enum ChecklistCategory {
@@ -36,6 +42,36 @@ enum PayoutStatus {
   PAID
 }
 
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  REVOKED
+}
+
+enum WorkspaceStatus {
+  REQUESTED
+  PROVISIONING
+  READY
+  FAILED
+  SUSPENDED
+  TERMINATED
+}
+
+enum ArtifactKind {
+  QA_REPORT
+  SCREENSHOT_NOTE
+  REPRODUCTION_STEPS
+}
+
+enum LedgerEntryType {
+  TEST_AUTHORIZED
+  WORKER_EARNING_PENDING
+  WORKER_EARNING_RELEASED
+  TEST_REFUND
+}
+
 model Client {
   id        String   @id @default(cuid())
   name      String
@@ -53,54 +89,68 @@ model Developer {
   bio            String
   jobsCompleted  Int          @default(0)
   reviewPassRate Float        @default(0)
+  qualified      Boolean      @default(false)
+  skillTier      String       @default("release-qa-foundation")
+  isOnline       Boolean      @default(false)
+  onlineUntil    DateTime?
   createdAt      DateTime     @default(now())
   jobs           Job[]
   submissions    Submission[]
   payouts        Payout[]
+  offers         Offer[]
 }
 
 model Job {
-  id            String          @id @default(cuid())
-  title         String
-  request       String
-  currentTools  String
-  links         String
-  deadline      DateTime?
-  status        JobStatus
-  spec          String?
-  clientNotes   String?
+  id             String            @id @default(cuid())
+  title          String
+  request        String
+  currentTools   String
+  links          String
+  deadline       DateTime?
+  status         JobStatus
+  spec           String?
+  clientNotes    String?
   developerNotes String?
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
-  clientId      String
-  developerId   String?
-  client        Client          @relation(fields: [clientId], references: [id])
-  developer     Developer?      @relation(fields: [developerId], references: [id])
-  quote         Quote?
-  checklist     ChecklistItem[]
-  submissions   Submission[]
-  payout        Payout?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  clientId       String
+  developerId    String?
+  client         Client            @relation(fields: [clientId], references: [id])
+  developer      Developer?        @relation(fields: [developerId], references: [id])
+  quote          Quote?
+  checklist      ChecklistItem[]
+  submissions    Submission[]
+  payout         Payout?
+  offers         Offer[]
+  workspace      Workspace?
+  artifacts      Artifact[]
+  revisions      RevisionRequest[]
+  ledgerEntries  LedgerEntry[]
+  auditEvents    AuditEvent[]
 }
 
 model Quote {
-  id           String   @id @default(cuid())
-  scope        String
-  clientPrice  Int
-  developerPay Int
-  accepted     Boolean  @default(false)
-  createdAt    DateTime @default(now())
-  jobId        String   @unique
-  job          Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  id                  String   @id @default(cuid())
+  scope               String
+  clientPrice         Int
+  developerPay        Int
+  currency            String   @default("USD")
+  estimatedMinutesMin Int      @default(45)
+  estimatedMinutesMax Int      @default(90)
+  accepted            Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  jobId               String   @unique
+  job                 Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
 }
 
 model ChecklistItem {
-  id        String             @id @default(cuid())
+  id        String            @id @default(cuid())
   title     String
   category  ChecklistCategory
-  done      Boolean            @default(false)
+  done      Boolean           @default(false)
   sortOrder Int
   jobId     String
-  job       Job                @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  job       Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
 }
 
 model Submission {
@@ -133,4 +183,93 @@ model Payout {
   developerId String
   job         Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
   developer   Developer    @relation(fields: [developerId], references: [id])
+}
+
+model Offer {
+  id            String      @id @default(cuid())
+  status        OfferStatus @default(PENDING)
+  expiresAt     DateTime
+  declineReason String?
+  createdAt     DateTime    @default(now())
+  respondedAt   DateTime?
+  jobId         String
+  developerId   String
+  job           Job         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  developer     Developer   @relation(fields: [developerId], references: [id])
+
+  @@unique([jobId, developerId])
+  @@index([developerId, status, expiresAt])
+}
+
+model Workspace {
+  id                    String          @id @default(cuid())
+  status                WorkspaceStatus @default(REQUESTED)
+  fixtureSlug           String          @default("checkout-release")
+  report                String          @default("")
+  expected              String          @default("")
+  actual                String          @default("")
+  severity              String          @default("medium")
+  reproductionSteps     String          @default("")
+  copilotLastSuggestion String?
+  savedAt               DateTime        @updatedAt
+  createdAt             DateTime        @default(now())
+  jobId                 String          @unique
+  job                   Job             @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
+
+model Artifact {
+  id        String       @id @default(cuid())
+  kind      ArtifactKind
+  title     String
+  content   String
+  createdAt DateTime     @default(now())
+  jobId     String
+  job       Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, createdAt])
+}
+
+model RevisionRequest {
+  id         String    @id @default(cuid())
+  reason     String
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+  jobId      String
+  job        Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
+
+model LedgerEntry {
+  id             String          @id @default(cuid())
+  type           LedgerEntryType
+  amount         Int
+  currency       String          @default("USD")
+  idempotencyKey String          @unique
+  note           String
+  createdAt      DateTime        @default(now())
+  jobId          String
+  job            Job             @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, createdAt])
+}
+
+model AuditEvent {
+  id        String   @id @default(cuid())
+  actorRole String
+  action    String
+  metadata  String   @default("{}")
+  createdAt DateTime @default(now())
+  jobId     String?
+  job       Job?     @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@index([jobId, createdAt])
+}
+
+model AnalyticsEvent {
+  id        String   @id @default(cuid())
+  name      String
+  actorRole String
+  metadata  String   @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([name, createdAt])
 }

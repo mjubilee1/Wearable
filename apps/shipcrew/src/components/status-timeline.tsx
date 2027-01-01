@@ -6,10 +6,10 @@ export function StatusTimeline({ status }: { status: JobStatus }) {
   const current = timelineIndex(status);
 
   return (
-    <ol className="grid gap-3 sm:grid-cols-5">
+    <ol className="grid gap-2 sm:grid-cols-4 lg:grid-cols-7" aria-label="Order progress">
       {TIMELINE_STEPS.map((step, index) => {
-        const complete = current > index || status === "DELIVERED";
-        const active = current === index && status !== "DELIVERED";
+        const complete = current > index || status === "ACCEPTED";
+        const active = current === index && status !== "ACCEPTED";
         return (
           <li
             key={step.key}

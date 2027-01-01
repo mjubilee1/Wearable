@@ -28,11 +28,11 @@ async function addChecklist(
 
 const standardChecklist = (done: boolean) =>
   [
-    { title: "Reproduce the issue or confirm the requested integration path", category: "BUILD" as const, done },
-    { title: "Implement the change in the client's existing tools", category: "BUILD" as const, done },
-    { title: "Verify the happy path and one failure path", category: "TEST" as const, done },
-    { title: "Capture before/after screenshots of the working result", category: "SCREENSHOTS" as const, done },
-    { title: "Write a plain-language note the client can follow", category: "CLIENT_NOTES" as const, done },
+    { title: "Confirm the fixture and synthetic test account are authorized", category: "BUILD" as const, done },
+    { title: "Run the defined happy path from a clean session", category: "TEST" as const, done },
+    { title: "Run one relevant failure or validation path", category: "TEST" as const, done },
+    { title: "Record observable evidence without secrets or personal data", category: "SCREENSHOTS" as const, done },
+    { title: "Write exact reproduction steps and a plain-language QA summary", category: "CLIENT_NOTES" as const, done },
   ];
 
 async function addSubmission(jobId: string, developerId: string, notes: string, checks: SeedCheck[]) {
@@ -105,18 +105,36 @@ async function createJob(input: {
       developerId: input.developerId,
       quote: {
         create: {
-          scope: `ShipCrew will deliver “${input.title}” as a finished result. The client pays a flat ${input.clientPrice} and does not manage a developer.`,
+          scope: `ShipCrew will deliver a bounded release-QA report for “${input.title}” using an authorized fixture, deterministic checks, and human review.`,
           clientPrice: input.clientPrice,
           developerPay: input.developerPay,
           accepted: input.accepted,
         },
       },
+      workspace: input.developerId
+        ? {
+            create: {
+              status: "READY",
+              report: input.developerNotes ?? "",
+              reproductionSteps: input.developerNotes ? "Open fixture, enter synthetic data, submit, and record the observed result." : "",
+              expected: input.developerNotes ? "The fixture completes the defined flow without losing valid input." : "",
+              actual: input.developerNotes ?? "",
+            },
+          }
+        : undefined,
     },
   });
   await addChecklist(input.id, standardChecklist(input.checklistDone));
 }
 
 async function main() {
+  await prisma.analyticsEvent.deleteMany();
+  await prisma.auditEvent.deleteMany();
+  await prisma.ledgerEntry.deleteMany();
+  await prisma.revisionRequest.deleteMany();
+  await prisma.artifact.deleteMany();
+  await prisma.workspace.deleteMany();
+  await prisma.offer.deleteMany();
   await prisma.reviewCheck.deleteMany();
   await prisma.submission.deleteMany();
   await prisma.payout.deleteMany();
@@ -145,6 +163,7 @@ async function main() {
         bio: "New-grad developer focused on storefront integrations and bookkeeping syncs.",
         jobsCompleted: 8,
         reviewPassRate: 0.92,
+        qualified: true,
       },
       {
         id: "dev_ethan",
@@ -178,26 +197,26 @@ async function main() {
 
   await createJob({
     id: "job_shopify",
-    title: "Connect Shopify to QuickBooks",
-    request: "Shopify orders are not landing in QuickBooks, so weekend sales have to be typed in by hand.",
-    currentTools: "Shopify, QuickBooks Online",
-    links: "https://harborandpine.example/admin",
+    title: "Verify checkout address validation before release",
+    request: "Run the authorized checkout fixture through a valid order and one invalid postal-code path. We need exact reproduction evidence before Friday's release.",
+    currentTools: "Controlled web checkout fixture, Chrome, synthetic buyer account",
+    links: "Fixture: checkout-release",
     deadline: new Date("2026-12-18"),
     status: "DELIVERED",
-    spec: "Map paid Shopify orders into QuickBooks Online sales receipts, including tax and tips. Do not change the bakery's chart of accounts.",
+    spec: "Verify the controlled checkout fixture with synthetic data only. Cover a valid purchase and invalid postal code. Record steps, expected behavior, actual behavior, severity, and a concise report. No external browsing or real payment.",
     clientId: "client_harbor",
     developerId: "dev_amina",
-    clientPrice: 450,
-    developerPay: 270,
+    clientPrice: 120,
+    developerPay: 65,
     accepted: true,
     checklistDone: true,
-    developerNotes: "Orders sync nightly. Maya can re-run a single order from the Shopify admin if a receipt is missing.",
+    developerNotes: "The valid flow completes. The invalid postal-code path clears the entered address, which blocks correction and is reproducible.",
   });
 
   await addSubmission(
     "job_shopify",
     "dev_amina",
-    "Mapped paid orders to QuickBooks sales receipts, including tax and tips. Nightly sync is on and a manual re-run is documented.",
+    "Verified the controlled checkout fixture. The valid flow passes; invalid postal-code submission clears the address and is reproducible from a clean session.",
     passingChecks,
   );
 
@@ -205,8 +224,28 @@ async function main() {
     data: {
       jobId: "job_shopify",
       developerId: "dev_amina",
-      amount: 270,
-      status: "PAID",
+      amount: 65,
+      status: "PENDING",
+    },
+  });
+
+  await prisma.artifact.create({
+    data: {
+      jobId: "job_shopify",
+      kind: "QA_REPORT",
+      title: "Checkout release QA report",
+      content: "Reproduction steps\n1. Open the controlled checkout fixture.\n2. Enter the synthetic buyer and an invalid postal code.\n3. Submit the address form.\n\nExpected\nThe address stays populated and the postal-code field shows an inline error.\n\nActual\nThe entire address is cleared, forcing the user to start again.\n\nSeverity\nhigh\n\nSummary\nValid checkout passes. Invalid postal-code handling has one reproducible release-blocking usability defect.",
+    },
+  });
+
+  await prisma.ledgerEntry.create({
+    data: {
+      jobId: "job_shopify",
+      type: "WORKER_EARNING_PENDING",
+      amount: 65,
+      currency: "USD",
+      idempotencyKey: "seed-review-approved:job_shopify",
+      note: "Simulated earning pending buyer acceptance. No money moved.",
     },
   });
 
@@ -283,16 +322,16 @@ async function main() {
 
   await createJob({
     id: "job_woo",
-    title: "Repair WooCommerce shipping rates",
-    request: "Local delivery is charging the national UPS rate, so nearby cake orders look too expensive.",
-    currentTools: "WordPress, WooCommerce, UPS plugin",
-    links: "https://harborandpine.example/shop",
+    title: "Reproduce mobile cart quantity regression",
+    request: "Verify the controlled mobile cart fixture at narrow viewport widths and document whether quantity changes persist after refresh.",
+    currentTools: "Controlled web fixture, mobile viewport, synthetic cart",
+    links: "Fixture: mobile-cart-release",
     deadline: new Date("2027-01-04"),
-    status: "SCOPED",
-    spec: "Keep UPS for shipped orders, add a flat local-delivery rate inside the bakery's ZIP codes, and leave product pages unchanged.",
+    status: "PENDING_SCOPE_REVIEW",
+    spec: "Test only the controlled cart fixture with synthetic data. Verify quantity increment, decrement, refresh persistence, and one invalid quantity path. Do not access production or external resources.",
     clientId: "client_harbor",
-    clientPrice: 250,
-    developerPay: 150,
+    clientPrice: 120,
+    developerPay: 65,
     accepted: true,
     checklistDone: false,
   });
