@@ -1,4 +1,4 @@
-import dcWorkSpotsJson from "./data/dc-work-spots.json";
+import dcWorkSpotsJson from "./data/dc-work-spots.json" with { type: "json" };
 import { distanceMeters, type GeoPoint } from "./spatial.js";
 
 export const DC_WORK_SPOT_SEEDS = dcWorkSpotsJson as WorkSpotSeed[];
