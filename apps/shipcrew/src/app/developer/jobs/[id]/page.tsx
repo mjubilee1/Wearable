@@ -151,6 +151,13 @@ async function DeveloperJob({ params }: { params: Promise<{ id: string }> }) {
               </div>
               <form action={askFixtureCopilot} className="space-y-3">
                 <input type="hidden" name="jobId" value={job.id} />
+                <div className="flex flex-wrap gap-2" aria-label="Assistant shortcuts">
+                  {["Guide me", "Explain the criteria", "Help verify", "Prepare submission"].map((label) => (
+                    <Button key={label} type="submit" name="prompt" value={label} size="sm" variant="outline">
+                      {label}
+                    </Button>
+                  ))}
+                </div>
                 <Label htmlFor="prompt">Ask about this report</Label>
                 <Textarea id="prompt" name="prompt" placeholder="How can I make these reproduction steps clearer?" />
                 <Button type="submit" variant="outline">Get fixture suggestion</Button>

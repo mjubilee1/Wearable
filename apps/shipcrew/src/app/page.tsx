@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getRole } from "@/lib/session";
+import { getServiceCatalog, isPurchasableDiscipline } from "@/lib/catalog";
 
 const STEPS = [
   { n: "01", title: "Describe the release risk", body: "Share an authorized fixture or staging flow and the outcome you need verified. No test plan required." },
@@ -22,6 +23,8 @@ async function RoleAwareActions({ compact = false }: { compact?: boolean }) {
   const primary =
     role === "developer"
       ? { href: "/developer", label: "Open worker dispatch" }
+      : role === "reviewer"
+        ? { href: "/review", label: "Open review queue" }
       : role === "admin"
         ? { href: "/admin", label: "Open operations" }
         : { href: "/submit", label: "Submit work" };
@@ -37,6 +40,40 @@ async function RoleAwareActions({ compact = false }: { compact?: boolean }) {
         </Link>
       ) : null}
     </div>
+  );
+}
+
+async function CatalogSection() {
+  const catalog = await getServiceCatalog();
+  return (
+    <section className="mx-auto w-full max-w-6xl px-4 py-16">
+      <p className="text-sm font-medium tracking-[0.14em] text-primary uppercase">Versioned service catalog</p>
+      <h2 className="mt-2 font-heading text-3xl font-semibold tracking-tight">Start with an outcome that can be verified</h2>
+      <p className="mt-2 max-w-2xl text-muted-foreground">
+        Only engineering release QA is a paid-pilot candidate. Other disciplines are visibly synthetic demos and cannot be purchased.
+      </p>
+      <div className="mt-8 grid gap-4 md:grid-cols-3">
+        {catalog.map((discipline) => {
+          const purchasable = isPurchasableDiscipline(discipline.launchStatus);
+          return (
+            <Card key={discipline.id} className={purchasable ? "border-primary/30" : "bg-muted/30"}>
+              <CardHeader>
+                <CardDescription>{purchasable ? "Paid-pilot candidate" : "Synthetic demo · unavailable"}</CardDescription>
+                <CardTitle>{discipline.title}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm text-muted-foreground">
+                <p>{discipline.description}</p>
+                {discipline.templates.map((template) => (
+                  <p key={template.id} className="font-medium text-foreground">
+                    {template.title} · v{template.versions[0]?.version ?? "—"}
+                  </p>
+                ))}
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -61,6 +98,10 @@ export default function LandingPage() {
           </Suspense>
         </div>
       </section>
+
+      <Suspense fallback={<div className="mx-auto h-72 w-full max-w-6xl animate-pulse rounded-3xl bg-muted" />}>
+        <CatalogSection />
+      </Suspense>
 
       <section className="mx-auto w-full max-w-6xl px-4 py-16">
         <h2 className="font-heading text-3xl font-semibold tracking-tight">How it works</h2>

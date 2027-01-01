@@ -2,7 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 const databaseUrl = `file:/tmp/shipcrew-e2e-${process.pid}.db`;
 const reuseDevelopmentServer = process.env.PLAYWRIGHT_REUSE_SERVER === "true";
-const baseURL = reuseDevelopmentServer ? "http://localhost:3001" : "http://localhost:3011";
+const externalBaseURL = process.env.PLAYWRIGHT_BASE_URL;
+const baseURL = externalBaseURL ?? (reuseDevelopmentServer ? "http://localhost:3001" : "http://localhost:3011");
 
 export default defineConfig({
   testDir: "./e2e",
@@ -18,7 +19,7 @@ export default defineConfig({
     { name: "chromium", testMatch: /workflow\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
     { name: "mobile-chromium", testMatch: /responsive\.spec\.ts/, use: { ...devices["Pixel 7"] } },
   ],
-  webServer: {
+  webServer: externalBaseURL ? undefined : {
     command: "pnpm db:push && pnpm db:seed && pnpm exec next dev --port 3011",
     url: baseURL,
     reuseExistingServer: reuseDevelopmentServer,

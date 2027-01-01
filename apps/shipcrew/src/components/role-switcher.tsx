@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 const ROLES: { id: Role; label: string }[] = [
   { id: "client", label: "Client" },
   { id: "developer", label: "Worker" },
+  { id: "reviewer", label: "Reviewer" },
   { id: "admin", label: "Admin" },
 ];
 

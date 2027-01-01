@@ -3,6 +3,17 @@ import { PrismaClient, type ChecklistCategory, type JobStatus, type ReviewCheckT
 process.env.DATABASE_URL ??= "file:./dev.db";
 
 const prisma = new PrismaClient();
+const ENGINEERING_DISCIPLINE_ID = "discipline_engineering";
+const RELEASE_QA_TEMPLATE_ID = "template_release_qa";
+const RELEASE_QA_V1_ID = "template_release_qa_v1";
+const DISPATCH_POLICY_ID = "dispatch_policy_balanced_v1";
+const criterionIds = [
+  "criterion_authorization",
+  "criterion_happy_path",
+  "criterion_failure_path",
+  "criterion_evidence",
+  "criterion_report",
+];
 
 type SeedCheck = {
   type: ReviewCheckType;
@@ -22,6 +33,7 @@ async function addChecklist(
       category: item.category,
       done: item.done ?? false,
       sortOrder: index,
+      templateCriterionId: criterionIds[index],
     })),
   });
 }
@@ -36,7 +48,7 @@ const standardChecklist = (done: boolean) =>
   ];
 
 async function addSubmission(jobId: string, developerId: string, notes: string, checks: SeedCheck[]) {
-  await prisma.submission.create({
+  return prisma.submission.create({
     data: {
       jobId,
       developerId,
@@ -103,6 +115,9 @@ async function createJob(input: {
       developerNotes: input.developerNotes,
       clientId: input.clientId,
       developerId: input.developerId,
+      disciplineId: ENGINEERING_DISCIPLINE_ID,
+      templateVersionId: RELEASE_QA_V1_ID,
+      requiredTier: "ENTRY",
       quote: {
         create: {
           scope: `ShipCrew will deliver a bounded release-QA report for “${input.title}” using an authorized fixture, deterministic checks, and human review.`,
@@ -128,6 +143,13 @@ async function createJob(input: {
 }
 
 async function main() {
+  await prisma.independentReview.deleteMany();
+  await prisma.criterionEvidence.deleteMany();
+  await prisma.dispatchCandidate.deleteMany();
+  await prisma.dispatchDecision.deleteMany();
+  await prisma.availabilitySession.deleteMany();
+  await prisma.workerTemplateQualification.deleteMany();
+  await prisma.workerDisciplineProfile.deleteMany();
   await prisma.analyticsEvent.deleteMany();
   await prisma.auditEvent.deleteMany();
   await prisma.ledgerEntry.deleteMany();
@@ -141,6 +163,11 @@ async function main() {
   await prisma.checklistItem.deleteMany();
   await prisma.quote.deleteMany();
   await prisma.job.deleteMany();
+  await prisma.templateCriterion.deleteMany();
+  await prisma.templateVersion.deleteMany();
+  await prisma.serviceTemplate.deleteMany();
+  await prisma.dispatchPolicyVersion.deleteMany();
+  await prisma.discipline.deleteMany();
   await prisma.developer.deleteMany();
   await prisma.client.deleteMany();
 
@@ -151,6 +178,79 @@ async function main() {
       { id: "client_shah", name: "Priya Shah", email: "priya@shahdental.example", company: "Shah Dental Studio" },
       { id: "client_blake", name: "Jordan Blake", email: "jordan@blakebooks.example", company: "Blake & Co. Bookkeeping" },
     ],
+  });
+
+  await prisma.discipline.createMany({
+    data: [
+      {
+        id: ENGINEERING_DISCIPLINE_ID,
+        code: "engineering",
+        title: "Engineering release QA",
+        description: "Bounded, evidence-based release checks in authorized fixtures.",
+        launchStatus: "PAID_PILOT",
+      },
+      {
+        id: "discipline_accounting",
+        code: "accounting-operations",
+        title: "Accounting operations",
+        description: "Synthetic workflow demonstrations only; not available for purchase.",
+        launchStatus: "SYNTHETIC_DEMO",
+      },
+      {
+        id: "discipline_business_ops",
+        code: "business-operations",
+        title: "Business operations",
+        description: "Synthetic workflow demonstrations only; not available for purchase.",
+        launchStatus: "SYNTHETIC_DEMO",
+      },
+    ],
+  });
+
+  await prisma.serviceTemplate.create({
+    data: {
+      id: RELEASE_QA_TEMPLATE_ID,
+      slug: "release-qa",
+      disciplineId: ENGINEERING_DISCIPLINE_ID,
+      title: "Release QA check",
+      description: "A bounded browser QA assignment with criterion-level evidence and independent review.",
+      active: true,
+      demoOnly: false,
+      versions: {
+        create: {
+          id: RELEASE_QA_V1_ID,
+          version: 1,
+          title: "Release QA v1",
+          description: "Verify one happy path and one relevant failure path in an authorized fixture.",
+          minimumTier: "ENTRY",
+          reviewPolicy: "Every criterion needs evidence; a reviewer other than the assignee makes the final decision.",
+          workspaceAdapter: "controlled-browser-fixture",
+          clientPrice: 120,
+          workerPay: 65,
+          estimatedMinutesMin: 45,
+          estimatedMinutesMax: 90,
+          approvedBy: "founding-spec-v2",
+          effectiveAt: new Date("2027-01-01"),
+          criteria: {
+            create: [
+              { id: criterionIds[0], key: "authorization", title: "Confirm fixture authorization", validationMethod: "HUMAN", evidenceType: "attestation", sortOrder: 0 },
+              { id: criterionIds[1], key: "happy-path", title: "Run the defined happy path", validationMethod: "BOTH", evidenceType: "test-result", sortOrder: 1 },
+              { id: criterionIds[2], key: "failure-path", title: "Run one relevant failure path", validationMethod: "BOTH", evidenceType: "test-result", sortOrder: 2 },
+              { id: criterionIds[3], key: "observable-evidence", title: "Record safe observable evidence", validationMethod: "HUMAN", evidenceType: "artifact-reference", sortOrder: 3 },
+              { id: criterionIds[4], key: "qa-report", title: "Write reproduction steps and QA summary", validationMethod: "BOTH", evidenceType: "report", sortOrder: 4 },
+            ],
+          },
+        },
+      },
+    },
+  });
+
+  await prisma.dispatchPolicyVersion.create({
+    data: {
+      id: DISPATCH_POLICY_ID,
+      name: "balanced-opportunity",
+      version: 1,
+      active: true,
+    },
   });
 
   await prisma.developer.createMany({
@@ -192,6 +292,36 @@ async function main() {
         jobsCompleted: 1,
         reviewPassRate: 0.75,
       },
+      {
+        id: "reviewer_morgan",
+        name: "Morgan Lee",
+        email: "morgan@shipcrew.example",
+        school: "Independent reviewer fixture",
+        bio: "Fictional independent reviewer for evidence-based release QA.",
+        jobsCompleted: 18,
+        reviewPassRate: 0.96,
+        qualified: true,
+        isReviewer: true,
+        skillTier: "release-qa-reviewer",
+      },
+    ],
+  });
+
+  await prisma.workerDisciplineProfile.createMany({
+    data: [
+      { developerId: "dev_amina", disciplineId: ENGINEERING_DISCIPLINE_ID, tier: "ENTRY", eligible: true, nextMilestone: "Complete 10 approved release-QA assignments." },
+      { developerId: "dev_ethan", disciplineId: ENGINEERING_DISCIPLINE_ID, tier: "CANDIDATE", eligible: false, nextMilestone: "Pass the release-QA qualification fixture." },
+      { developerId: "dev_sofia", disciplineId: "discipline_business_ops", tier: "ENTRY", eligible: true, nextMilestone: "Business operations remains synthetic-demo only." },
+      { developerId: "dev_noah", disciplineId: ENGINEERING_DISCIPLINE_ID, tier: "CANDIDATE", eligible: false, nextMilestone: "Pass the release-QA qualification fixture." },
+      { developerId: "reviewer_morgan", disciplineId: ENGINEERING_DISCIPLINE_ID, tier: "REVIEWER", eligible: true, nextMilestone: "Maintain independent-review calibration." },
+    ],
+  });
+
+  await prisma.workerTemplateQualification.createMany({
+    data: [
+      { developerId: "dev_amina", templateVersionId: RELEASE_QA_V1_ID, status: "PASSED", assessedAt: new Date("2026-12-15"), expiresAt: new Date("2027-06-15"), evidenceSummary: "Passed the synthetic release-QA qualification fixture." },
+      { developerId: "dev_ethan", templateVersionId: RELEASE_QA_V1_ID, status: "EXPIRED", assessedAt: new Date("2026-06-01"), expiresAt: new Date("2026-12-01"), evidenceSummary: "Prior fixture qualification expired." },
+      { developerId: "reviewer_morgan", templateVersionId: RELEASE_QA_V1_ID, status: "PASSED", assessedAt: new Date("2026-12-01"), expiresAt: new Date("2027-12-01"), evidenceSummary: "Passed independent-review calibration fixture." },
     ],
   });
 
@@ -213,12 +343,35 @@ async function main() {
     developerNotes: "The valid flow completes. The invalid postal-code path clears the entered address, which blocks correction and is reproducible.",
   });
 
-  await addSubmission(
+  const deliveredSubmission = await addSubmission(
     "job_shopify",
     "dev_amina",
     "Verified the controlled checkout fixture. The valid flow passes; invalid postal-code submission clears the address and is reproducible from a clean session.",
     passingChecks,
   );
+
+  const deliveredChecklist = await prisma.checklistItem.findMany({
+    where: { jobId: "job_shopify" },
+    orderBy: { sortOrder: "asc" },
+  });
+  await prisma.criterionEvidence.createMany({
+    data: deliveredChecklist.map((item) => ({
+      submissionId: deliveredSubmission.id,
+      checklistItemId: item.id,
+      status: "PASS",
+      validationMethod: item.sortOrder === 0 || item.sortOrder === 3 ? "HUMAN" : "BOTH",
+      evidenceRef: item.sortOrder === 3 ? "artifact:checkout-release-qa-report" : `checklist:${item.id}`,
+      reason: "Seeded synthetic fixture evidence; no production data.",
+    })),
+  });
+  await prisma.independentReview.create({
+    data: {
+      submissionId: deliveredSubmission.id,
+      reviewerId: "reviewer_morgan",
+      decision: "APPROVED",
+      notes: "All required criterion evidence is present and the report is reproducible.",
+    },
+  });
 
   await prisma.payout.create({
     data: {
@@ -266,12 +419,26 @@ async function main() {
     checklistDone: true,
   });
 
-  await addSubmission(
+  const reviewerQueueSubmission = await addSubmission(
     "job_wordpress",
     "dev_ethan",
     "Verified the controlled form fixture with synthetic data. Success and recoverable network-failure behavior match the acceptance criteria.",
     passingChecks,
   );
+  const reviewerQueueChecklist = await prisma.checklistItem.findMany({
+    where: { jobId: "job_wordpress" },
+    orderBy: { sortOrder: "asc" },
+  });
+  await prisma.criterionEvidence.createMany({
+    data: reviewerQueueChecklist.map((item) => ({
+      submissionId: reviewerQueueSubmission.id,
+      checklistItemId: item.id,
+      status: "PASS",
+      validationMethod: item.sortOrder === 0 || item.sortOrder === 3 ? "HUMAN" : "BOTH",
+      evidenceRef: `workspace:job_wordpress#criterion-${item.id}`,
+      reason: "Synthetic fixture evidence is attached to the scoped QA report.",
+    })),
+  });
 
   await prisma.artifact.create({
     data: {

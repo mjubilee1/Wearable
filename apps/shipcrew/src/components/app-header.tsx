@@ -12,6 +12,8 @@ export async function AppHeader() {
           { href: "/developer", label: "Dispatch" },
           { href: "/review", label: "My reviews" },
         ]
+      : role === "reviewer"
+        ? [{ href: "/review", label: "Review queue" }]
       : role === "admin"
         ? [
             { href: "/admin", label: "Operations" },

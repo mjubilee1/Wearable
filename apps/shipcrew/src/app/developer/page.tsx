@@ -28,7 +28,15 @@ async function DeveloperBoard() {
       include: { quote: true, client: true, payout: true, developer: true, ledgerEntries: true },
       orderBy: { updatedAt: "desc" },
     }),
-    prisma.developer.findUnique({ where: { id: DEFAULT_DEVELOPER_ID } }),
+    prisma.developer.findUnique({
+      where: { id: DEFAULT_DEVELOPER_ID },
+      include: {
+        disciplineProfiles: { include: { discipline: true } },
+        qualifications: {
+          include: { templateVersion: { include: { serviceTemplate: true } } },
+        },
+      },
+    }),
   ]);
 
   const earnings = mine.reduce(
@@ -49,6 +57,41 @@ async function DeveloperBoard() {
           Verified demo earnings: {money(earnings)} · simulated ledger, no money moved
         </p>
       </div>
+
+      <section className="grid gap-4 md:grid-cols-2">
+        {developer?.disciplineProfiles.map((profile) => (
+          <Card key={profile.id}>
+            <CardHeader>
+              <CardDescription>{profile.discipline.title}</CardDescription>
+              <CardTitle>{profile.tier} tier · {profile.eligible ? "Eligible profile" : "Not dispatch eligible"}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm text-muted-foreground">
+              <p>Entry workers can accept bounded templates after passing the matching qualification.</p>
+              <div>
+                <div className="mb-1 flex justify-between text-xs">
+                  <span>Approved assignment progress</span>
+                  <span>{Math.min(developer.jobsCompleted, 10)}/10</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-muted">
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(developer.jobsCompleted * 10, 100)}%` }} />
+                </div>
+              </div>
+              <p>Next milestone: {profile.nextMilestone}</p>
+            </CardContent>
+          </Card>
+        ))}
+        {developer?.qualifications.map((qualification) => (
+          <Card key={qualification.id}>
+            <CardHeader>
+              <CardDescription>{qualification.templateVersion.serviceTemplate.title}</CardDescription>
+              <CardTitle>Qualification {qualification.status.toLowerCase()}</CardTitle>
+            </CardHeader>
+            <CardContent className="text-sm text-muted-foreground">
+              {qualification.evidenceSummary}
+            </CardContent>
+          </Card>
+        ))}
+      </section>
 
       <section className="rounded-3xl border bg-card p-6 shadow-sm">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
@@ -116,17 +159,21 @@ async function DeveloperBoard() {
         )}
       </section>
 
-      <section className="space-y-4">
+      <section className="grid gap-4">
         <h2 className="text-xl font-semibold">Assignments and history</h2>
         {mine.map((job) => (
-          <Link key={job.id} href={`/developer/jobs/${job.id}`}>
+          <Link key={job.id} href={`/developer/jobs/${job.id}`} className="block">
             <Card className="transition-colors hover:bg-muted/40">
               <CardHeader className="flex flex-row items-start justify-between gap-4">
                 <div>
                   <CardTitle>{job.title}</CardTitle>
                   <CardDescription>
                     {job.client.company} · {job.quote ? money(job.quote.developerPay) : "—"} simulated compensation
-                    {job.payout ? ` · demo ledger ${job.payout.status === "PAID" ? "released" : "pending"}` : ""}
+                    {job.payout
+                      ? job.payout.status === "PAID"
+                        ? " · buyer accepted, demo earning released"
+                        : " · delivery ready, demo earning awaits buyer acceptance"
+                      : ""}
                   </CardDescription>
                 </div>
                 <StatusBadge status={job.status} />
