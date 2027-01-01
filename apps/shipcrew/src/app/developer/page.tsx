@@ -6,12 +6,12 @@ import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { acceptOffer, declineOffer, setAvailability } from "@/lib/actions";
-import { formatDate, money } from "@/lib/format";
+import { formatDateTime, money } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
-import { DEFAULT_DEVELOPER_ID, requireRole } from "@/lib/session";
+import { DEFAULT_DEVELOPER_ID, requirePageRole } from "@/lib/session";
 
 async function DeveloperBoard() {
-  await requireRole("developer");
+  await requirePageRole("developer");
   await io();
   const [offers, mine, developer] = await Promise.all([
     prisma.offer.findMany({
@@ -57,7 +57,7 @@ async function DeveloperBoard() {
             <h2 className="mt-1 text-2xl font-semibold">{developer?.isOnline ? "You’re online" : "You’re offline"}</h2>
             <p className="mt-2 max-w-xl text-sm text-muted-foreground">
               {developer?.isOnline
-                ? `Eligible for release-QA offers until ${formatDate(developer.onlineUntil)}. Going offline stops new offers, never active work.`
+                ? `Eligible for release-QA offers until ${formatDateTime(developer.onlineUntil)}. Going offline stops new offers, never active work.`
                 : "Going online is voluntary. Declining an offer has no penalty and does not affect qualification."}
             </p>
           </div>
@@ -93,13 +93,13 @@ async function DeveloperBoard() {
                     Release QA · {offer.job.quote ? money(offer.job.quote.developerPay) : "—"} simulated pay · {offer.job.quote?.estimatedMinutesMin}–{offer.job.quote?.estimatedMinutesMax} min
                   </CardDescription>
                 </div>
-                <StatusBadge status={offer.job.status} />
+                <span className="rounded-full bg-success/10 px-2.5 py-1 text-xs font-medium text-success">Offer pending</span>
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-muted-foreground">
                   Verify an authorized fixture flow, document exact reproduction steps, and deliver an operator-reviewed QA report.
                 </p>
-                <p className="text-sm text-muted-foreground">Offer expires {formatDate(offer.expiresAt)}. Declining has no penalty.</p>
+                <p className="text-sm text-muted-foreground">Offer expires {formatDateTime(offer.expiresAt)}. Declining has no penalty.</p>
                 <div className="flex flex-wrap gap-3">
                   <form action={acceptOffer}>
                     <input type="hidden" name="offerId" value={offer.id} />
@@ -126,7 +126,7 @@ async function DeveloperBoard() {
                   <CardTitle>{job.title}</CardTitle>
                   <CardDescription>
                     {job.client.company} · {job.quote ? money(job.quote.developerPay) : "—"} simulated compensation
-                    {job.payout ? ` · demo ledger ${job.payout.status.toLowerCase()}` : ""}
+                    {job.payout ? ` · demo ledger ${job.payout.status === "PAID" ? "released" : "pending"}` : ""}
                   </CardDescription>
                 </div>
                 <StatusBadge status={job.status} />

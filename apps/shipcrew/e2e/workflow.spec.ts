@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 test("completes buyer intake through worker evidence and buyer acceptance", async ({ page }) => {
-  const title = "Verify release candidate checkout validation";
+  const request = "Verify release candidate checkout validation";
+  const title = "Checkout release QA";
 
   await page.goto("/");
   await page.getByRole("link", { name: "Submit work" }).first().click();
-  await page.getByLabel("What release flow should be verified?").fill(title);
+  await page.getByLabel("What release flow should be verified?").fill(request);
   await page.getByLabel("Environment and test surface").fill("Controlled checkout fixture, Chrome, synthetic account");
   await page.getByLabel("Authorized staging reference").fill("Fixture: checkout-release");
   await page.getByRole("checkbox").check();
@@ -23,7 +24,7 @@ test("completes buyer intake through worker evidence and buyer acceptance", asyn
   const scopeCard = scopeSection.getByText(title).locator('xpath=ancestor::*[@data-slot="card"][1]');
   await scopeCard.getByRole("button", { name: "Approve and dispatch" }).click();
 
-  await page.getByRole("button", { name: "Developer" }).click();
+  await page.getByRole("button", { name: "Worker" }).click();
   await page.getByRole("button", { name: "Go online" }).click();
   await expect(page.getByRole("heading", { name: "Your offers" })).toBeVisible();
   const offerCard = page.getByText(title).locator('xpath=ancestor::*[@data-slot="card"][1]');

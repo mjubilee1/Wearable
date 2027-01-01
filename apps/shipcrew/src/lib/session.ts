@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 
 export type Role = "client" | "developer" | "admin";
 
@@ -20,6 +21,22 @@ export async function requireRole(...allowed: Role[]) {
   const role = await getRole();
   if (!allowed.includes(role)) {
     throw new Error(`This action requires the ${allowed.join(" or ")} demo role.`);
+  }
+  return {
+    role,
+    actorId:
+      role === "client"
+        ? DEFAULT_CLIENT_ID
+        : role === "developer"
+          ? DEFAULT_DEVELOPER_ID
+          : DEFAULT_ADMIN_ID,
+  };
+}
+
+export async function requirePageRole(...allowed: Role[]) {
+  const role = await getRole();
+  if (!allowed.includes(role)) {
+    redirect(homeForRole(role));
   }
   return {
     role,

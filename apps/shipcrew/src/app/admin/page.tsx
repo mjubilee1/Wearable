@@ -8,30 +8,36 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { approveJob, approveScope, rejectJob } from "@/lib/actions";
 import { money, STATUS_LABEL } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
-import { requireRole } from "@/lib/session";
+import { requirePageRole } from "@/lib/session";
 import type { JobStatus } from "@prisma/client";
 
 const STATUS_ORDER: JobStatus[] = [
   "AWAITING_QUOTE",
   "PENDING_SCOPE_REVIEW",
   "QUEUED",
-  "SCOPED",
   "IN_PROGRESS",
-  "REVIEW_FAILED",
-  "AUTOMATED_REVIEW",
   "IN_REVIEW",
-  "CHANGES_REQUESTED",
-  "FINAL_CHECK",
+  "REVIEW_FAILED",
   "DELIVERED",
   "ACCEPTED",
-  "CANCELED",
 ];
 
 async function AdminDashboard() {
-  await requireRole("admin");
+  await requirePageRole("admin");
   const [jobs, developers] = await Promise.all([
     prisma.job.findMany({
-      include: { client: true, developer: true, quote: true },
+      include: {
+        client: true,
+        developer: true,
+        quote: true,
+        checklist: true,
+        artifacts: { orderBy: { createdAt: "desc" } },
+        submissions: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          include: { checks: true },
+        },
+      },
       orderBy: { updatedAt: "desc" },
     }),
     prisma.developer.findMany({ orderBy: { name: "asc" } }),
@@ -47,12 +53,12 @@ async function AdminDashboard() {
         <p className="mt-2 text-muted-foreground">Manual scope approval, honest dispatch, human QA, and an auditable demo ledger.</p>
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {STATUS_ORDER.map((status) => (
           <Card key={status} size="sm">
             <CardHeader>
               <CardDescription>{STATUS_LABEL[status]}</CardDescription>
-              <CardTitle className="text-2xl">{jobs.filter((job) => job.status === status).length}</CardTitle>
+              <p className="text-2xl font-semibold">{jobs.filter((job) => job.status === status).length}</p>
             </CardHeader>
           </Card>
         ))}
@@ -73,7 +79,19 @@ async function AdminDashboard() {
                 <CardDescription>{job.client.company} · fixture or authorized staging only · no production access</CardDescription>
               </CardHeader>
               <CardContent className="flex flex-wrap items-center justify-between gap-4">
-                <p className="max-w-3xl text-sm text-muted-foreground">{job.request}</p>
+                <div className="max-w-3xl space-y-3 text-sm text-muted-foreground">
+                  <p>{job.request}</p>
+                  <details className="rounded-lg border bg-muted/30 p-3">
+                    <summary className="flex min-h-11 cursor-pointer items-center font-medium text-foreground">Inspect approved scope, criteria, and economics</summary>
+                    <div className="mt-3 space-y-3">
+                      <p className="font-medium text-foreground">
+                        Buyer hypothesis {job.quote ? money(job.quote.clientPrice) : "—"} · worker compensation {job.quote ? money(job.quote.developerPay) : "—"}
+                      </p>
+                      <p>{job.quote?.scope}</p>
+                      <pre className="whitespace-pre-wrap rounded-lg bg-background p-3 font-sans">{job.spec}</pre>
+                    </div>
+                  </details>
+                </div>
                 <form action={approveScope}>
                   <input type="hidden" name="jobId" value={job.id} />
                   <Button type="submit">Approve and dispatch</Button>
@@ -94,21 +112,35 @@ async function AdminDashboard() {
               <CardHeader>
                 <CardTitle>{job.title}</CardTitle>
                 <CardDescription>
-                  {job.client.company} · {job.developer?.name ?? "Unassigned"} · Client {job.quote ? money(job.quote.clientPrice) : "—"} · Developer {job.quote ? money(job.quote.developerPay) : "—"}
+                  {job.client.company} · {job.developer?.name ?? "Unassigned"} · Buyer hypothesis {job.quote ? money(job.quote.clientPrice) : "—"} · Worker {job.quote ? money(job.quote.developerPay) : "—"}
                 </CardDescription>
               </CardHeader>
-              <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <CardContent className="space-y-4">
+                <details className="rounded-lg border bg-muted/30 p-3">
+                  <summary className="flex min-h-11 cursor-pointer items-center font-medium">Inspect evidence before deciding</summary>
+                  <div className="mt-3 space-y-4 text-sm text-muted-foreground">
+                    <p>{job.submissions[0]?.notes ?? "No submission summary."}</p>
+                    <p>{job.checklist.filter((item) => item.done).length}/{job.checklist.length} acceptance checks complete.</p>
+                    {job.artifacts[0] ? (
+                      <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-background p-3 font-sans">{job.artifacts[0].content}</pre>
+                    ) : (
+                      <p>No QA report artifact is attached.</p>
+                    )}
+                  </div>
+                </details>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <form action={approveJob}>
                   <input type="hidden" name="jobId" value={job.id} />
-                  <Button type="submit">Approve and deliver</Button>
+                  <Button type="submit" disabled={!job.artifacts[0]}>Approve and deliver</Button>
                 </form>
                 <form action={rejectJob} className="flex flex-1 flex-wrap gap-2">
                   <input type="hidden" name="jobId" value={job.id} />
-                  <Input name="feedback" placeholder="Reason for sending it back" className="sm:max-w-sm" />
+                  <Input name="feedback" required minLength={12} placeholder="Actionable revision reason" className="sm:max-w-sm" />
                   <Button type="submit" variant="outline">
                     Reject
                   </Button>
                 </form>
+                </div>
               </CardContent>
             </Card>
           ))
@@ -119,14 +151,16 @@ async function AdminDashboard() {
         <h2 className="text-xl font-semibold">All jobs</h2>
         <Card>
           <CardContent>
-            <Table>
+            <p className="mb-3 text-xs text-muted-foreground sm:hidden">Swipe the table to see status and simulated economics.</p>
+            <Table className="min-w-[700px]">
+              <caption className="sr-only">All fixture jobs with current status and simulated economics</caption>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Job</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Client price</TableHead>
-                  <TableHead>Developer pay</TableHead>
-                  <TableHead>Margin</TableHead>
+                  <TableHead scope="col">Job</TableHead>
+                  <TableHead scope="col">Status</TableHead>
+                  <TableHead scope="col">Client price</TableHead>
+                  <TableHead scope="col">Worker pay</TableHead>
+                  <TableHead scope="col">Margin</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -155,16 +189,18 @@ async function AdminDashboard() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold">Developer roster</h2>
+        <h2 className="text-xl font-semibold">Worker roster</h2>
         <Card>
           <CardContent>
-            <Table>
+            <p className="mb-3 text-xs text-muted-foreground sm:hidden">Swipe the table to see qualification history.</p>
+            <Table className="min-w-[620px]">
+              <caption className="sr-only">Fictional worker qualification history</caption>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Developer</TableHead>
-                  <TableHead>School</TableHead>
-                  <TableHead>Jobs completed</TableHead>
-                  <TableHead>Review pass rate</TableHead>
+                  <TableHead scope="col">Worker</TableHead>
+                  <TableHead scope="col">School</TableHead>
+                  <TableHead scope="col">Fixture outcomes</TableHead>
+                  <TableHead scope="col">Fixture pass rate</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

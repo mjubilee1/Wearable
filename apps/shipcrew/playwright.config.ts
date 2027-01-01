@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const databaseUrl = `file:/tmp/shipcrew-e2e-${process.pid}.db`;
+const reuseDevelopmentServer = process.env.PLAYWRIGHT_REUSE_SERVER === "true";
+const baseURL = reuseDevelopmentServer ? "http://localhost:3001" : "http://localhost:3011";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -9,7 +11,7 @@ export default defineConfig({
   retries: 0,
   reporter: "line",
   use: {
-    baseURL: "http://localhost:3011",
+    baseURL,
     trace: "retain-on-failure",
   },
   projects: [
@@ -18,8 +20,8 @@ export default defineConfig({
   ],
   webServer: {
     command: "pnpm db:push && pnpm db:seed && pnpm exec next dev --port 3011",
-    url: "http://localhost:3011",
-    reuseExistingServer: false,
+    url: baseURL,
+    reuseExistingServer: reuseDevelopmentServer,
     timeout: 120_000,
     env: {
       DATABASE_URL: databaseUrl,

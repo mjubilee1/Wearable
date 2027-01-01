@@ -31,9 +31,13 @@ function delay(ms: number) {
 }
 
 function inferTitle(request: string) {
-  const cleaned = request.trim().replace(/\s+/g, " ");
-  if (cleaned.length <= 80) return cleaned;
-  return `${cleaned.slice(0, 77).trim()}…`;
+  const text = request.toLowerCase();
+  if (text.includes("checkout") || text.includes("payment")) return "Checkout release QA";
+  if (text.includes("cart") || text.includes("mobile")) return "Mobile cart release QA";
+  if (text.includes("signup") || text.includes("sign up")) return "Signup release QA";
+  if (text.includes("form") || text.includes("intake")) return "Form validation release QA";
+  if (text.includes("schedule") || text.includes("calendar")) return "Scheduling release QA";
+  return "Release candidate verification";
 }
 
 function quoteFor(request: string, tools: string) {
@@ -92,10 +96,10 @@ export async function runAutomatedReview(input: {
     {
       type: "AI_CODE_REVIEW",
       passed: !thinNotes,
-      summary: thinNotes ? "Submission notes are too thin to review." : "Change summary is specific and reviewable.",
+      summary: thinNotes ? "The QA summary is too thin to review." : "The QA summary is specific and reviewable.",
       feedback: thinNotes
-        ? "Describe what changed, where it lives, and how the client can confirm it."
-        : "AI review found a coherent change summary that matches the scoped job.",
+        ? "Describe the tested flow, observed result, and how the buyer can reproduce it."
+        : "The deterministic fixture found a coherent QA summary that matches the scoped assignment.",
     },
     {
       type: "TESTS",
@@ -108,18 +112,18 @@ export async function runAutomatedReview(input: {
     {
       type: "SECURITY_SCAN",
       passed: !looksUnsafe,
-      summary: looksUnsafe ? "Possible secret material in developer notes." : "No credential leaks detected in the submission notes.",
+      summary: looksUnsafe ? "Possible secret language in worker notes." : "No credential trigger words detected in the submission notes.",
       feedback: looksUnsafe
-        ? "Remove passwords, API keys, or secrets from notes. Store credentials only in the client's tools."
-        : "Security scan did not find secrets or unsafe handling in the submitted notes.",
+        ? "Remove passwords, API keys, or secrets from the report and escalate through the operator."
+        : "This limited text heuristic found no credential terms. It is not a security scan.",
     },
     {
       type: "CHECKLIST",
       passed: checklistComplete,
       summary: `${input.checklistDone}/${input.checklistTotal} checklist items complete.`,
       feedback: checklistComplete
-        ? "Build, test, screenshot, and client-note steps are all checked off."
-        : "Complete every checklist item, including screenshots and the client note.",
+        ? "Authorization, test, evidence, and QA-report steps are all checked off."
+        : "Complete every acceptance item, including evidence and the QA report.",
     },
   ];
 }

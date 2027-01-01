@@ -11,11 +11,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { acceptDelivery, acceptQuote, requestRevision } from "@/lib/actions";
 import { formatDate, money } from "@/lib/format";
 import { getAuthorizedJob } from "@/lib/queries";
-import { requireRole } from "@/lib/session";
+import { requirePageRole } from "@/lib/session";
 
 async function ClientJob({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await requireRole("client");
+  await requirePageRole("client");
   const job = await getAuthorizedJob(id);
   if (!job) notFound();
 

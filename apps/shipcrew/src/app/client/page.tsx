@@ -6,10 +6,10 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate, money } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
-import { DEFAULT_CLIENT_ID, requireRole } from "@/lib/session";
+import { DEFAULT_CLIENT_ID, requirePageRole } from "@/lib/session";
 
 async function ClientJobs() {
-  await requireRole("client");
+  await requirePageRole("client");
   const [client, jobs] = await Promise.all([
     prisma.client.findUnique({ where: { id: DEFAULT_CLIENT_ID } }),
     prisma.job.findMany({

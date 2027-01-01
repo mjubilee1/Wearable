@@ -50,8 +50,8 @@ const passingChecks: SeedCheck[] = [
   {
     type: "AI_CODE_REVIEW",
     passed: true,
-    summary: "Change summary is specific and reviewable.",
-    feedback: "AI review found a coherent change summary that matches the scoped job.",
+    summary: "The QA summary is specific and reviewable.",
+    feedback: "The deterministic fixture found a coherent QA summary that matches the scoped assignment.",
   },
   {
     type: "TESTS",
@@ -62,14 +62,14 @@ const passingChecks: SeedCheck[] = [
   {
     type: "SECURITY_SCAN",
     passed: true,
-    summary: "No credential leaks detected in the submission notes.",
-    feedback: "Security scan did not find secrets or unsafe handling in the submitted notes.",
+    summary: "No credential trigger words detected in the submission notes.",
+    feedback: "This limited text heuristic found no credential terms. It is not a security scan.",
   },
   {
     type: "CHECKLIST",
     passed: true,
     summary: "5/5 checklist items complete.",
-    feedback: "Build, test, screenshot, and client-note steps are all checked off.",
+    feedback: "Authorization, test, evidence, and QA-report steps are all checked off.",
   },
 ];
 
@@ -160,7 +160,7 @@ async function main() {
         name: "Amina Yusuf",
         email: "amina@shipcrew.example",
         school: "Howard University",
-        bio: "New-grad developer focused on storefront integrations and bookkeeping syncs.",
+        bio: "Qualified foundation-tier worker focused on reproducible browser QA and clear evidence.",
         jobsCompleted: 8,
         reviewPassRate: 0.92,
         qualified: true,
@@ -170,7 +170,7 @@ async function main() {
         name: "Ethan Park",
         email: "ethan@shipcrew.example",
         school: "Georgia Tech",
-        bio: "Fixes WordPress, forms, and booking widgets for local service businesses.",
+        bio: "Early-career tester focused on forms, validation paths, and actionable issue reports.",
         jobsCompleted: 5,
         reviewPassRate: 0.8,
       },
@@ -179,7 +179,7 @@ async function main() {
         name: "Sofia Alvarez",
         email: "sofia@shipcrew.example",
         school: "UT Austin",
-        bio: "Builds Zapier and API automations with careful handoff notes.",
+        bio: "Early-career tester focused on structured intake flows and careful handoff notes.",
         jobsCompleted: 3,
         reviewPassRate: 1,
       },
@@ -188,7 +188,7 @@ async function main() {
         name: "Noah Williams",
         email: "noah@shipcrew.example",
         school: "Montgomery College",
-        bio: "Junior developer working through checkout and payments jobs with review support.",
+        bio: "Foundation-tier worker completing controlled checkout QA with reviewer support.",
         jobsCompleted: 1,
         reviewPassRate: 0.75,
       },
@@ -198,10 +198,10 @@ async function main() {
   await createJob({
     id: "job_shopify",
     title: "Verify checkout address validation before release",
-    request: "Run the authorized checkout fixture through a valid order and one invalid postal-code path. We need exact reproduction evidence before Friday's release.",
+    request: "Run the authorized checkout fixture through a valid order and one invalid postal-code path. We need exact reproduction evidence before the release window.",
     currentTools: "Controlled web checkout fixture, Chrome, synthetic buyer account",
     links: "Fixture: checkout-release",
-    deadline: new Date("2026-12-18"),
+    deadline: new Date("2027-01-08"),
     status: "DELIVERED",
     spec: "Verify the controlled checkout fixture with synthetic data only. Cover a valid purchase and invalid postal code. Record steps, expected behavior, actual behavior, severity, and a concise report. No external browsing or real payment.",
     clientId: "client_harbor",
@@ -251,13 +251,13 @@ async function main() {
 
   await createJob({
     id: "job_wordpress",
-    title: "Fix broken WordPress contact form",
-    request: "The contact form on the HVAC site spins and never sends. Leads from Google are disappearing.",
-    currentTools: "WordPress, Contact Form 7, WP Mail SMTP",
-    links: "https://ortegahvac.example/contact",
-    deadline: new Date("2026-12-28"),
+    title: "Verify lead-form release behavior",
+    request: "Reproduce the authorized lead-form fixture submit flow and confirm one network-failure state is recoverable.",
+    currentTools: "Controlled form fixture, synthetic lead data",
+    links: "Fixture: lead-form-release",
+    deadline: new Date("2027-01-08"),
     status: "FINAL_CHECK",
-    spec: "Restore Contact Form 7 delivery through WP Mail SMTP, confirm the office inbox receives a test lead, and leave the existing form design in place.",
+    spec: "Verify successful synthetic lead submission and one simulated network failure. Record evidence only; do not contact external systems.",
     clientId: "client_ortega",
     developerId: "dev_ethan",
     clientPrice: 150,
@@ -269,19 +269,28 @@ async function main() {
   await addSubmission(
     "job_wordpress",
     "dev_ethan",
-    "Reconnected WP Mail SMTP, sent a test lead to the office inbox, and confirmed the form no longer hangs after submit.",
+    "Verified the controlled form fixture with synthetic data. Success and recoverable network-failure behavior match the acceptance criteria.",
     passingChecks,
   );
 
+  await prisma.artifact.create({
+    data: {
+      jobId: "job_wordpress",
+      kind: "QA_REPORT",
+      title: "Lead-form release QA report",
+      content: "Reproduction steps\n1. Open the controlled form fixture.\n2. Submit a complete synthetic lead.\n3. Repeat with the simulated network failure.\n\nExpected\nSuccess is confirmed once and a failed request preserves entered data.\n\nActual\nBoth paths match the acceptance criteria and no external message is sent.\n\nSeverity\nlow\n\nSummary\nThe controlled lead-form release paths are ready for buyer review.",
+    },
+  });
+
   await createJob({
     id: "job_zapier",
-    title: "Zapier/API automation",
-    request: "New patient intake forms should create a row in the studio spreadsheet and notify the front desk.",
-    currentTools: "Jotform, Google Sheets, Zapier, Gmail",
-    links: "https://shahdental.example/intake",
-    deadline: new Date("2026-12-30"),
+    title: "Review intake validation regression",
+    request: "Verify required-field validation and draft preservation in the controlled intake fixture before release.",
+    currentTools: "Controlled intake fixture, synthetic profile",
+    links: "Fixture: intake-release",
+    deadline: new Date("2027-01-09"),
     status: "AUTOMATED_REVIEW",
-    spec: "When a Jotform intake is submitted, append a Sheets row and email the front desk. Skip incomplete drafts.",
+    spec: "Verify required-field errors and synthetic draft preservation. Do not send notifications or write to external systems.",
     clientId: "client_shah",
     developerId: "dev_sofia",
     clientPrice: 300,
@@ -293,26 +302,26 @@ async function main() {
   await addSubmission(
     "job_zapier",
     "dev_sofia",
-    "Zap now writes complete intake forms to the roster sheet and emails the front desk. Drafts are ignored.",
+    "Verified required-field validation and draft preservation in the controlled fixture with synthetic data.",
     passingChecks,
   );
 
   await createJob({
     id: "job_stripe",
-    title: "Add Stripe checkout to existing site",
-    request: "Clients still pay bookkeeping invoices by check. Need a Stripe payment link on the current site.",
-    currentTools: "Squarespace, Stripe, Gmail",
-    links: "https://blakebooks.example/pay",
+    title: "Test invoice checkout error states",
+    request: "Verify the controlled invoice checkout fixture with a successful test token and one declined synthetic token.",
+    currentTools: "Controlled payment fixture, test tokens only",
+    links: "Fixture: invoice-checkout-release",
     deadline: new Date("2027-01-06"),
     status: "IN_PROGRESS",
-    spec: "Add a Stripe Checkout button for the standard monthly bookkeeping invoice. Keep Squarespace as the site host.",
+    spec: "Use only fixture test tokens. Verify success and declined states without contacting a payment provider or moving money.",
     clientId: "client_blake",
     developerId: "dev_noah",
     clientPrice: 400,
     developerPay: 240,
     accepted: true,
     checklistDone: false,
-    developerNotes: "Need to confirm whether invoices should include sales tax.",
+    developerNotes: "Need operator clarification on the expected declined-state recovery copy.",
   });
 
   await prisma.checklistItem.updateMany({
@@ -338,20 +347,20 @@ async function main() {
 
   await createJob({
     id: "job_calendar",
-    title: "Fix Google Calendar booking embed",
-    request: "The appointment embed on the service page shows last month and will not book a visit.",
-    currentTools: "WordPress, Google Calendar appointment schedule",
-    links: "https://ortegahvac.example/book",
-    deadline: new Date("2026-12-29"),
+    title: "Re-test scheduling timezone handling",
+    request: "Verify the scheduling fixture shows the expected Eastern time and preserves selection after a validation error.",
+    currentTools: "Controlled scheduling fixture, synthetic appointment",
+    links: "Fixture: scheduling-release",
+    deadline: new Date("2027-01-07"),
     status: "REVIEW_FAILED",
-    spec: "Replace the stale Calendar embed, confirm a test booking lands on the dispatch calendar, and keep the current page layout.",
+    spec: "Verify timezone presentation and selection preservation in the controlled fixture. Do not create an external appointment.",
     clientId: "client_ortega",
     developerId: "dev_ethan",
     clientPrice: 175,
     developerPay: 105,
     accepted: true,
     checklistDone: false,
-    developerNotes: "Need the calendar share link from Luis.",
+    developerNotes: "Returned after the report included prohibited credential language and incomplete evidence.",
   });
 
   await prisma.checklistItem.updateMany({
@@ -362,7 +371,7 @@ async function main() {
   await addSubmission(
     "job_calendar",
     "dev_ethan",
-    "Updated the embed. password for the calendar login is in this note.",
+    "Verified the fixture. password for the external calendar was mistakenly included in this note.",
     [
       {
         type: "AI_CODE_REVIEW",

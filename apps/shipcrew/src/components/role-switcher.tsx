@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 
 const ROLES: { id: Role; label: string }[] = [
   { id: "client", label: "Client" },
-  { id: "developer", label: "Developer" },
+  { id: "developer", label: "Worker" },
   { id: "admin", label: "Admin" },
 ];
 
@@ -21,6 +21,7 @@ export function RoleSwitcher({ role }: { role: Role }) {
             value={item.id}
             size="sm"
             variant={role === item.id ? "default" : "ghost"}
+            className="min-h-10 px-3"
             aria-pressed={role === item.id}
           >
             {item.label}

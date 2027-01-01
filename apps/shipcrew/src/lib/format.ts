@@ -18,9 +18,21 @@ export function formatDate(value: Date | string | null | undefined) {
   }).format(new Date(value));
 }
 
+export function formatDateTime(value: Date | string | null | undefined) {
+  if (!value) return "Not scheduled";
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "America/New_York",
+    timeZoneName: "short",
+  }).format(new Date(value));
+}
+
 export const STATUS_LABEL: Record<JobStatus, string> = {
-  AWAITING_QUOTE: "Awaiting quote",
-  PENDING_SCOPE_REVIEW: "Operator review",
+  AWAITING_QUOTE: "Scope draft ready",
+  PENDING_SCOPE_REVIEW: "Operator scope review",
   QUEUED: "Awaiting worker",
   SCOPED: "Scoped",
   IN_PROGRESS: "In progress",
@@ -36,7 +48,7 @@ export const STATUS_LABEL: Record<JobStatus, string> = {
 
 export const TIMELINE_STEPS = [
   { key: "AWAITING_QUOTE", label: "Submitted" },
-  { key: "PENDING_SCOPE_REVIEW", label: "Scope review" },
+  { key: "PENDING_SCOPE_REVIEW", label: "Operator review" },
   { key: "QUEUED", label: "Queued" },
   { key: "IN_PROGRESS", label: "In progress" },
   { key: "IN_REVIEW", label: "In review" },
@@ -56,15 +68,15 @@ export function timelineIndex(status: JobStatus) {
 }
 
 export const CHECK_LABEL = {
-  AI_CODE_REVIEW: "AI code review",
-  TESTS: "Tests",
-  SECURITY_SCAN: "Security scan",
-  CHECKLIST: "Checklist completeness",
+  AI_CODE_REVIEW: "Report quality fixture",
+  TESTS: "Acceptance criteria",
+  SECURITY_SCAN: "Sensitive-text heuristic",
+  CHECKLIST: "Evidence checklist",
 } as const;
 
 export const CATEGORY_LABEL = {
-  BUILD: "Build",
+  BUILD: "Authorization",
   TEST: "Test",
-  SCREENSHOTS: "Screenshots",
-  CLIENT_NOTES: "Client notes",
+  SCREENSHOTS: "Evidence",
+  CLIENT_NOTES: "QA report",
 } as const;

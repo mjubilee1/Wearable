@@ -72,8 +72,8 @@ export async function submitIntake(formData: FormData) {
   const deadlineRaw = String(formData.get("deadline") ?? "").trim();
   const authorized = String(formData.get("authorized")) === "on";
 
-  if (!request || !authorized) {
-    throw new Error("Describe the work and confirm you are authorized to test the supplied resource.");
+  if (request.length < 20 || !authorized) {
+    throw new Error("Describe a specific release-QA outcome in at least 20 characters and confirm authorization.");
   }
 
   const scoped = await scopeJob({
@@ -330,6 +330,7 @@ export async function saveWorkspaceReport(formData: FormData) {
   }
   await prisma.workspace.update({ where: { jobId }, data: fields });
   await recordEvent({ actorRole: role, action: "workspace.saved", jobId });
+  revalidatePath(`/developer/jobs/${jobId}`);
   refresh();
 }
 
@@ -395,6 +396,9 @@ export async function submitForReview(formData: FormData) {
 
   const passed = checks.every((check) => check.passed);
   await prisma.$transaction([
+    prisma.artifact.deleteMany({
+      where: { jobId, kind: "QA_REPORT" },
+    }),
     prisma.artifact.create({
       data: {
         jobId,
@@ -487,7 +491,10 @@ export async function approveJob(formData: FormData) {
 export async function rejectJob(formData: FormData) {
   const { role } = await requireRole("admin");
   const jobId = String(formData.get("jobId") ?? "");
-  const feedback = String(formData.get("feedback") ?? "").trim() || "Admin spot-check asked for another pass.";
+  const feedback = String(formData.get("feedback") ?? "").trim().slice(0, 1000);
+  if (feedback.length < 12) {
+    throw new Error("Provide an actionable revision reason of at least 12 characters.");
+  }
   const job = await prisma.job.findUnique({
     where: { id: jobId },
     include: { submissions: { orderBy: { createdAt: "desc" }, take: 1 } },

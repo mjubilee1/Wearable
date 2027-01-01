@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { getRole } from "@/lib/session";
 
 const STEPS = [
   { n: "01", title: "Describe the release risk", body: "Share an authorized fixture or staging flow and the outcome you need verified. No test plan required." },
@@ -14,6 +16,29 @@ const EXAMPLES = [
   { title: "Mobile signup bug reproduction", price: "$120 hypothesis" },
   { title: "Payment validation QA pass", price: "$180 hypothesis" },
 ];
+
+async function RoleAwareActions({ compact = false }: { compact?: boolean }) {
+  const role = await getRole();
+  const primary =
+    role === "developer"
+      ? { href: "/developer", label: "Open worker dispatch" }
+      : role === "admin"
+        ? { href: "/admin", label: "Open operations" }
+        : { href: "/submit", label: "Submit work" };
+
+  return (
+    <div className="flex flex-wrap gap-3">
+      <Link href={primary.href} className={buttonVariants({ size: compact ? "default" : "lg", className: compact ? "" : "h-11 px-5" })}>
+        {primary.label}
+      </Link>
+      {!compact && role === "client" ? (
+        <Link href="/client" className={buttonVariants({ size: "lg", variant: "outline", className: "h-11 px-5" })}>
+          View client work
+        </Link>
+      ) : null}
+    </div>
+  );
+}
 
 export default function LandingPage() {
   return (
@@ -31,14 +56,9 @@ export default function LandingPage() {
             Turn a messy release concern into a bounded QA assignment, dispatch it to a qualified early-career
             worker, and receive a human-reviewed, reproducible report. This Phase 1 experience uses fixtures and simulated economics.
           </p>
-          <div className="flex flex-wrap gap-3">
-            <Link href="/submit" className={buttonVariants({ size: "lg", className: "h-11 px-5" })}>
-              Submit work
-            </Link>
-            <Link href="/client" className={buttonVariants({ size: "lg", variant: "outline", className: "h-11 px-5" })}>
-              View client jobs
-            </Link>
-          </div>
+          <Suspense fallback={<div className="h-11 w-40 rounded-lg bg-muted" />}>
+            <RoleAwareActions />
+          </Suspense>
         </div>
       </section>
 
@@ -82,9 +102,9 @@ export default function LandingPage() {
         <p className="max-w-xl text-muted-foreground">
           Submit the flow, approve a bounded scope, and follow the evidence through dispatch, worker execution, human QA, and buyer acceptance.
         </p>
-        <Link href="/submit" className={buttonVariants({ size: "lg" })}>
-          Submit work
-        </Link>
+        <Suspense fallback={<div className="h-10 w-32 rounded-lg bg-muted" />}>
+          <RoleAwareActions compact />
+        </Suspense>
       </section>
     </div>
   );

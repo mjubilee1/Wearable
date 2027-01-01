@@ -11,19 +11,29 @@ import { Textarea } from "@/components/ui/textarea";
 import { askFixtureCopilot, saveWorkspaceReport, submitForReview } from "@/lib/actions";
 import { CHECK_LABEL, money } from "@/lib/format";
 import { getAuthorizedJob } from "@/lib/queries";
-import { requireRole } from "@/lib/session";
+import { requirePageRole } from "@/lib/session";
 
 async function DeveloperJob({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await requireRole("developer");
+  await requirePageRole("developer");
   const job = await getAuthorizedJob(id);
   if (!job) notFound();
 
   const latest = job.submissions[0];
   const editable = job.status === "IN_PROGRESS" || job.status === "REVIEW_FAILED" || job.status === "CHANGES_REQUESTED";
+  const reportComplete = Boolean(
+    job.workspace &&
+      [job.workspace.reproductionSteps, job.workspace.expected, job.workspace.actual, job.workspace.report]
+        .every((value) => value.trim().length >= 12),
+  );
+  const hasSavedReport = Boolean(
+    job.workspace &&
+      [job.workspace.reproductionSteps, job.workspace.expected, job.workspace.actual, job.workspace.report]
+        .some((value) => value.trim().length > 0),
+  );
 
   return (
-    <div className="mx-auto w-full max-w-[1500px] space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm text-muted-foreground">{job.client.company}</p>
@@ -76,15 +86,15 @@ async function DeveloperJob({ params }: { params: Promise<{ id: string }> }) {
             </CardHeader>
             <CardContent>
               <div className="rounded-2xl border bg-[#f7f8fb] p-5 text-[#171a2f]">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#615f72]">Harbor Shop test checkout</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#615f72]">ShipCrew controlled release fixture</p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <div className="rounded-xl bg-white p-4 shadow-sm">
-                    <p className="text-sm text-[#615f72]">Fixture cart</p>
-                    <p className="mt-1 font-semibold">QA Sample Plan · $24.00</p>
+                    <p className="text-sm text-[#615f72]">Synthetic checkout scenario</p>
+                    <p className="mt-1 font-semibold">Synthetic cart · no transaction</p>
                   </div>
                   <div className="rounded-xl border border-amber-300 bg-amber-50 p-4">
-                    <p className="text-sm font-medium text-amber-950">Observed sample defect</p>
-                    <p className="mt-1 text-sm text-amber-900">Postal-code validation clears the address after submit.</p>
+                    <p className="text-sm font-medium text-amber-950">Seeded behavior to investigate</p>
+                    <p className="mt-1 text-sm text-amber-900">Use the assignment criteria to document only behavior you can observe in this fixture.</p>
                   </div>
                 </div>
               </div>
@@ -97,7 +107,7 @@ async function DeveloperJob({ params }: { params: Promise<{ id: string }> }) {
               <CardDescription>Saved between sessions. Important fields are validated before submission.</CardDescription>
             </CardHeader>
             <CardContent>
-              <form action={saveWorkspaceReport} className="space-y-4">
+              <form key={job.workspace?.savedAt.toISOString()} action={saveWorkspaceReport} className="space-y-4">
                 <input type="hidden" name="jobId" value={job.id} />
                 <Label htmlFor="reproductionSteps">Exact reproduction steps</Label>
                 <Textarea id="reproductionSteps" name="reproductionSteps" rows={5} defaultValue={job.workspace?.reproductionSteps} disabled={!editable} required />
@@ -114,7 +124,16 @@ async function DeveloperJob({ params }: { params: Promise<{ id: string }> }) {
                 </select>
                 <Label htmlFor="report">Buyer-facing summary</Label>
                 <Textarea id="report" name="report" rows={6} defaultValue={job.workspace?.report} disabled={!editable} required />
-                {editable ? <Button type="submit" variant="outline">Save report</Button> : null}
+                {editable ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button type="submit" variant="outline">Save report</Button>
+                    {hasSavedReport ? (
+                      <span className="text-xs text-muted-foreground">
+                        Last saved {job.workspace?.savedAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })} ET
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
               </form>
             </CardContent>
           </Card>
@@ -139,7 +158,7 @@ async function DeveloperJob({ params }: { params: Promise<{ id: string }> }) {
             </CardContent>
           </Card>
 
-          {editable ? (
+          {editable && reportComplete ? (
             <Card>
               <CardHeader>
                 <CardTitle>Submit for review</CardTitle>
@@ -154,6 +173,13 @@ async function DeveloperJob({ params }: { params: Promise<{ id: string }> }) {
                 </form>
               </CardContent>
             </Card>
+          ) : editable ? (
+            <Alert>
+              <AlertTitle>Complete and save the report first</AlertTitle>
+              <AlertDescription>
+                Reproduction steps, expected behavior, actual behavior, and the buyer summary each need a specific saved answer before submission.
+              </AlertDescription>
+            </Alert>
           ) : null}
         </aside>
       </div>

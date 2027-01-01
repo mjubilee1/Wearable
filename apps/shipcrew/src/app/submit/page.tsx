@@ -2,19 +2,19 @@ import { Suspense } from "react";
 import { submitIntake } from "@/lib/actions";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { requireRole } from "@/lib/session";
+import { requirePageRole } from "@/lib/session";
 
 async function SubmitWork() {
-  await requireRole("client");
+  await requirePageRole("client");
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-10">
       <Card>
         <CardHeader>
-          <CardTitle className="font-heading text-2xl">Submit release QA work</CardTitle>
+          <h1 className="font-heading text-2xl font-semibold">Submit release QA work</h1>
           <CardDescription>
             Describe the outcome to verify. A deterministic fixture provider drafts a bounded scope for your approval.
           </CardDescription>
@@ -27,6 +27,7 @@ async function SubmitWork() {
                 id="request"
                 name="request"
                 required
+                minLength={20}
                 placeholder="Verify checkout address validation on the authorized staging fixture, including one failure path."
                 className="min-h-32"
               />

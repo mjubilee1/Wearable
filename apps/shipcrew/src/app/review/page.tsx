@@ -4,10 +4,10 @@ import { PageSkeleton } from "@/components/page-skeleton";
 import { StatusBadge } from "@/components/status-badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/lib/prisma";
-import { DEFAULT_DEVELOPER_ID, requireRole } from "@/lib/session";
+import { DEFAULT_DEVELOPER_ID, requirePageRole } from "@/lib/session";
 
 async function ReviewIndex() {
-  const { role } = await requireRole("developer", "admin");
+  const { role } = await requirePageRole("developer", "admin");
   const submissions = await prisma.submission.findMany({
     where: role === "developer" ? { developerId: DEFAULT_DEVELOPER_ID } : {},
     orderBy: { createdAt: "desc" },

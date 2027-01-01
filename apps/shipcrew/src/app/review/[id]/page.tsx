@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/page-skeleton";
@@ -38,9 +39,15 @@ async function ReviewDetail({ params }: { params: Promise<{ id: string }> }) {
         <AlertDescription>
           {passed
             ? "This submission moved to the human QA queue."
-            : "The job went back to the developer with the feedback below."}
+            : "The assignment went back to the worker with the feedback below."}
         </AlertDescription>
       </Alert>
+
+      {role === "developer" ? (
+        <Link href={`/developer/jobs/${submission.job.id}`} className="inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-medium hover:bg-muted">
+          Return to assignment workspace
+        </Link>
+      ) : null}
 
       <Card>
         <CardHeader>
