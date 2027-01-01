@@ -183,6 +183,9 @@ The following gaps are present in the current demo:
 | Invalid state transition | Domain transition guards cover current job actions; expected versions and several workflows are absent | Explicit state machine, transition policy, expected version, transaction |
 | Modify audit evidence | Audit rows exist in ordinary mutable SQLite and are recorded after business transactions | Append-only audit records, restricted writer, integrity monitoring and retention |
 | Alter artifact after review | QA report is mutable database-backed text without hash/version binding | Content hash, immutable versions, review references exact version |
+| Manipulate eligibility or ranking | P0 stores deterministic candidate reasons and policy version, but demo admins and the SQLite database can still mutate them | Immutable policy versions, authenticated approvals, expected-version checks, signed audit export, distribution monitoring |
+| Accept after qualification or availability expires | P0 re-evaluates eligibility at acceptance; concurrent expiry and assignment still need database-level tests | PostgreSQL transaction, row/version lock, current-time source, atomic offer and assignment update |
+| Self-review or missing criterion evidence | P0 blocks reviewer-assignee equality and missing evidence in application logic | Server authorization, database constraints where possible, immutable evidence versions, negative integration tests |
 | Malicious migration/build | No control verified | Reviewed migrations, protected branches, reproducible build provenance, least-privilege CI |
 
 ### Repudiation

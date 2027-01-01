@@ -16,19 +16,21 @@ ShipCrew currently runs as a Next.js App Router application with TypeScript, Pri
 
 ## Decision
 
-Continue with a modular monolith in the current Next.js application. Keep domain boundaries explicit within the codebase and use Prisma as the data-access boundary. Retain SQLite only for local/demo fixtures. Move durable environments to PostgreSQL before any external pilot. Do not add .NET merely because ShipCrew is greenfield; adopt another runtime only for a demonstrated capability or operational requirement.
+Continue with a modular monolith in the current Next.js application for the P0 validation slice. Keep domain boundaries explicit within the codebase and use Prisma as the current data-access boundary. Retain SQLite only for local/demo fixtures. Move durable environments to PostgreSQL before any external pilot.
+
+The v2 target architecture is React/TypeScript at the experience layer, a .NET durable control plane, and PostgreSQL. Adopt that control plane incrementally at validated boundaries—durable workflow ownership, outbox processing, or integrations—rather than rewriting working functionality before those requirements are demonstrated. ADR-017 governs the extraction path.
 
 ## Alternatives
 
 - **Microservices or multiple services now:** rejected because they add deployment, tracing, consistency, and ownership overhead before boundaries and load are proven.
-- **.NET rewrite:** rejected because it discards working implementation without a demonstrated requirement.
+- **Immediate .NET rewrite:** rejected because it discards working implementation before control-plane boundaries and contracts are validated.
 - **Serverless-only architecture with ephemeral SQLite:** rejected because durable workflow state and atomic coordination cannot rely on instance-local storage.
 - **Immediate platform split:** deferred until measured scale, isolation, or team ownership requires it.
 
 ## Consequences
 
 - **Benefits:** preserves working code, reduces operational surface, keeps transactions local, and leaves domain seams available for later extraction.
-- **Costs and risks:** module discipline is required; one deployment has a larger blast radius; PostgreSQL migration and production operations remain unfinished.
+- **Costs and risks:** module discipline is required; one deployment has a larger blast radius; PostgreSQL migration and production operations remain unfinished; temporary TypeScript control-plane code will later need extraction.
 
 ## Security
 

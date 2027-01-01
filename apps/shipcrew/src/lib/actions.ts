@@ -4,11 +4,15 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { runAutomatedReview, scopeJob } from "@/lib/ai";
+import { rankDispatchCandidates } from "@/lib/dispatch";
+import { evaluateEligibility } from "@/lib/eligibility";
 import { isOfferActive, nextJobStatus, validateWorkspaceReport } from "@/lib/domain";
+import { assertIndependentReviewer, assertRequiredEvidence } from "@/lib/quality";
 import { prisma } from "@/lib/prisma";
 import {
   DEFAULT_CLIENT_ID,
   DEFAULT_DEVELOPER_ID,
+  DEFAULT_REVIEWER_ID,
   homeForRole,
   isDemoRoleSwitcherEnabled,
   requireRole,
@@ -50,7 +54,7 @@ export async function setRole(formData: FormData) {
     throw new Error("Demo role switching is disabled.");
   }
   const role = String(formData.get("role") ?? "client") as Role;
-  if (!["client", "developer", "admin"].includes(role)) {
+  if (!["client", "developer", "reviewer", "admin"].includes(role)) {
     throw new Error("Unknown demo role.");
   }
   const store = await cookies();
@@ -82,6 +86,23 @@ export async function submitIntake(formData: FormData) {
     links,
     deadline: deadlineRaw || null,
   });
+  const templateVersion = await prisma.templateVersion.findFirst({
+    where: {
+      retiredAt: null,
+      serviceTemplate: {
+        slug: "release-qa",
+        active: true,
+        demoOnly: false,
+        discipline: { launchStatus: "PAID_PILOT" },
+      },
+    },
+    orderBy: { version: "desc" },
+    include: {
+      serviceTemplate: true,
+      criteria: { orderBy: { sortOrder: "asc" } },
+    },
+  });
+  if (!templateVersion) throw new Error("No purchasable release-QA template is configured.");
 
   const job = await prisma.job.create({
     data: {
@@ -93,6 +114,9 @@ export async function submitIntake(formData: FormData) {
       status: "AWAITING_QUOTE",
       spec: scoped.spec,
       clientId: DEFAULT_CLIENT_ID,
+      disciplineId: templateVersion.serviceTemplate.disciplineId,
+      templateVersionId: templateVersion.id,
+      requiredTier: templateVersion.minimumTier,
       quote: {
         create: {
           scope: scoped.scope,
@@ -105,6 +129,7 @@ export async function submitIntake(formData: FormData) {
           title: item.title,
           category: item.category,
           sortOrder: index,
+          templateCriterionId: templateVersion.criteria[index]?.id,
         })),
       },
     },
@@ -147,17 +172,82 @@ export async function approveScope(formData: FormData) {
   const jobId = String(formData.get("jobId") ?? "");
   const job = await prisma.job.findUnique({ where: { id: jobId } });
   if (!job) throw new Error("Job not found.");
-  const next = nextJobStatus(job.status, "OPERATOR_APPROVED_SCOPE");
-  const worker = await prisma.developer.findFirst({
-    where: { qualified: true, isOnline: true, onlineUntil: { gt: new Date() } },
-    orderBy: [{ reviewPassRate: "desc" }, { createdAt: "asc" }],
+  if (!job.disciplineId || !job.templateVersionId) {
+    throw new Error("Job is not linked to an approved service template.");
+  }
+  const now = new Date();
+  const next =
+    job.status === "PENDING_SCOPE_REVIEW"
+      ? nextJobStatus(job.status, "OPERATOR_APPROVED_SCOPE")
+      : job.status;
+  if (next !== "QUEUED") throw new Error("Job is not ready for dispatch.");
+  const developers = await prisma.developer.findMany({
+    include: {
+      disciplineProfiles: {
+        where: { disciplineId: job.disciplineId },
+        take: 1,
+      },
+      qualifications: {
+        where: { templateVersionId: job.templateVersionId },
+        take: 1,
+      },
+      availabilitySessions: {
+        where: {
+          disciplineId: job.disciplineId,
+          endedAt: null,
+          expiresAt: { gt: now },
+        },
+        orderBy: { startedAt: "desc" },
+        take: 1,
+      },
+    },
   });
+  const candidates = rankDispatchCandidates(
+    developers.map((developer) => ({
+      developerId: developer.id,
+      reviewPassRate: developer.reviewPassRate,
+      jobsCompleted: developer.jobsCompleted,
+      eligibility: {
+        requiredDisciplineId: job.disciplineId!,
+        requiredTemplateVersionId: job.templateVersionId!,
+        requiredTier: job.requiredTier,
+        profile: developer.disciplineProfiles[0] ?? null,
+        qualification: developer.qualifications[0] ?? null,
+        availability: developer.availabilitySessions[0] ?? null,
+        isReviewer: developer.isReviewer,
+        now,
+      },
+    })),
+  );
+  const worker = candidates.find((candidate) => candidate.eligible);
+  const policy = await prisma.dispatchPolicyVersion.findFirst({
+    where: { active: true },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!policy) throw new Error("No active dispatch policy is configured.");
 
   await prisma.$transaction(async (tx) => {
     await tx.job.update({ where: { id: jobId }, data: { status: next } });
+    await tx.dispatchDecision.create({
+      data: {
+        jobId,
+        policyVersionId: policy.id,
+        chosenDeveloperId: worker?.developerId,
+        operatorApprovedAt: worker ? now : null,
+        candidates: {
+          create: candidates.map((candidate) => ({
+            developerId: candidate.developerId,
+            eligible: candidate.eligible,
+            rankScore: candidate.rankScore,
+            reasonCodes: JSON.stringify(candidate.reasonCodes),
+            scoreBreakdown: JSON.stringify(candidate.scoreBreakdown),
+          })),
+        },
+      },
+    });
     if (worker) {
       await tx.offer.upsert({
-        where: { jobId_developerId: { jobId, developerId: worker.id } },
+        where: { jobId_developerId: { jobId, developerId: worker.developerId } },
         update: {
           status: "PENDING",
           expiresAt: new Date(Date.now() + 30 * 60 * 1000),
@@ -165,7 +255,7 @@ export async function approveScope(formData: FormData) {
         },
         create: {
           jobId,
-          developerId: worker.id,
+          developerId: worker.developerId,
           expiresAt: new Date(Date.now() + 30 * 60 * 1000),
         },
       });
@@ -184,37 +274,32 @@ export async function setAvailability(formData: FormData) {
   const { role } = await requireRole("developer");
   const online = String(formData.get("online")) === "true";
   const onlineUntil = online ? new Date(Date.now() + 2 * 60 * 60 * 1000) : null;
-  await prisma.developer.update({
-    where: { id: DEFAULT_DEVELOPER_ID },
-    data: { isOnline: online, onlineUntil },
+  const profile = await prisma.workerDisciplineProfile.findFirst({
+    where: { developerId: DEFAULT_DEVELOPER_ID, eligible: true },
+    orderBy: { updatedAt: "desc" },
   });
-
-  if (online) {
-    const queued = await prisma.job.findFirst({
-      where: { status: "QUEUED", developerId: null },
-      orderBy: { createdAt: "asc" },
+  if (online && !profile) throw new Error("No eligible discipline profile is configured.");
+  await prisma.$transaction(async (tx) => {
+    await tx.developer.update({
+      where: { id: DEFAULT_DEVELOPER_ID },
+      data: { isOnline: online, onlineUntil },
     });
-    if (queued) {
-      await prisma.offer.upsert({
-        where: {
-          jobId_developerId: {
-            jobId: queued.id,
-            developerId: DEFAULT_DEVELOPER_ID,
-          },
-        },
-        update: {
-          status: "PENDING",
-          expiresAt: new Date(Date.now() + 30 * 60 * 1000),
-          respondedAt: null,
-        },
-        create: {
-          jobId: queued.id,
+    await tx.availabilitySession.updateMany({
+      where: { developerId: DEFAULT_DEVELOPER_ID, endedAt: null },
+      data: { endedAt: new Date() },
+    });
+    if (online && onlineUntil && profile) {
+      await tx.availabilitySession.create({
+        data: {
           developerId: DEFAULT_DEVELOPER_ID,
-          expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+          disciplineId: profile.disciplineId,
+          expiresAt: onlineUntil,
         },
       });
     }
-  } else {
+  });
+
+  if (!online) {
     await prisma.offer.updateMany({
       where: { developerId: DEFAULT_DEVELOPER_ID, status: "PENDING" },
       data: { status: "REVOKED", respondedAt: new Date() },
@@ -232,14 +317,41 @@ export async function acceptOffer(formData: FormData) {
       OR: [{ id: offerId }, { jobId: offerId }],
       developerId: DEFAULT_DEVELOPER_ID,
     },
-    include: { job: true, developer: true },
+    include: {
+      job: true,
+      developer: {
+        include: {
+          disciplineProfiles: true,
+          qualifications: true,
+          availabilitySessions: {
+            where: { endedAt: null },
+            orderBy: { startedAt: "desc" },
+            take: 1,
+          },
+        },
+      },
+    },
   });
-  if (
-    !offer ||
-    !offer.developer.qualified ||
-    !offer.developer.isOnline ||
-    !isOfferActive(offer.status, offer.expiresAt)
-  ) {
+  if (!offer || !offer.job.disciplineId || !offer.job.templateVersionId) {
+    throw new Error("This offer is unavailable or expired.");
+  }
+  const eligibility = evaluateEligibility({
+    requiredDisciplineId: offer.job.disciplineId,
+    requiredTemplateVersionId: offer.job.templateVersionId,
+    requiredTier: offer.job.requiredTier,
+    profile:
+      offer.developer.disciplineProfiles.find(
+        (profile) => profile.disciplineId === offer.job.disciplineId,
+      ) ?? null,
+    qualification:
+      offer.developer.qualifications.find(
+        (qualification) =>
+          qualification.templateVersionId === offer.job.templateVersionId,
+      ) ?? null,
+    availability: offer.developer.availabilitySessions[0] ?? null,
+    isReviewer: offer.developer.isReviewer,
+  });
+  if (!eligibility.eligible || !isOfferActive(offer.status, offer.expiresAt)) {
     throw new Error("This offer is unavailable or expired.");
   }
   const next = nextJobStatus(offer.job.status, "OFFER_ACCEPTED");
@@ -391,6 +503,20 @@ export async function submitForReview(formData: FormData) {
       developerId: job.developerId,
       notes,
       checks: { create: checks },
+      criterionEvidence: {
+        create: job.checklist.map((item) => ({
+          checklistItemId: item.id,
+          status: item.done ? "PASS" : "BLOCKED",
+          validationMethod:
+            item.category === "BUILD" || item.category === "SCREENSHOTS"
+              ? "HUMAN"
+              : "BOTH",
+          evidenceRef: item.done ? `workspace:${job.workspace!.id}#criterion-${item.id}` : "",
+          reason: item.done
+            ? "Worker attested completion; independent reviewer must verify the attached report."
+            : "Checklist criterion is incomplete.",
+        })),
+      },
     },
   });
 
@@ -429,19 +555,54 @@ export async function submitForReview(formData: FormData) {
 }
 
 export async function approveJob(formData: FormData) {
-  const { role } = await requireRole("admin");
+  const { role } = await requireRole("reviewer");
   const jobId = String(formData.get("jobId") ?? "");
   const job = await prisma.job.findUnique({
     where: { id: jobId },
-    include: { quote: true },
+    include: {
+      quote: true,
+      submissions: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        include: { criterionEvidence: true },
+      },
+      checklist: true,
+    },
   });
   if (!job?.developerId || !job.quote) {
     throw new Error("Job is not ready to approve.");
   }
+  const latestSubmission = job.submissions[0];
+  if (!latestSubmission) throw new Error("No submission is available for review.");
+  assertIndependentReviewer({
+    reviewerId: DEFAULT_REVIEWER_ID,
+    submittingDeveloperId: job.developerId,
+  });
+  assertRequiredEvidence(
+    job.checklist.map((item) => ({
+      checklistItemId: item.id,
+      required: true,
+    })),
+    latestSubmission.criterionEvidence,
+  );
   const next = nextJobStatus(job.status, "REVIEW_APPROVED");
 
   await prisma.$transaction(async (tx) => {
     await tx.job.update({ where: { id: jobId }, data: { status: next } });
+    await tx.independentReview.upsert({
+      where: { submissionId: latestSubmission.id },
+      update: {
+        reviewerId: DEFAULT_REVIEWER_ID,
+        decision: "APPROVED",
+        notes: "All required criterion evidence was independently reviewed.",
+      },
+      create: {
+        submissionId: latestSubmission.id,
+        reviewerId: DEFAULT_REVIEWER_ID,
+        decision: "APPROVED",
+        notes: "All required criterion evidence was independently reviewed.",
+      },
+    });
     await tx.payout.upsert({
       where: { jobId },
       update: { status: "PENDING", amount: job.quote!.developerPay },
@@ -485,11 +646,11 @@ export async function approveJob(formData: FormData) {
 
   await recordEvent({ actorRole: role, action: "review.approved", jobId });
   refresh();
-  redirect("/admin");
+  redirect("/review");
 }
 
 export async function rejectJob(formData: FormData) {
-  const { role } = await requireRole("admin");
+  const { role } = await requireRole("reviewer");
   const jobId = String(formData.get("jobId") ?? "");
   const feedback = String(formData.get("feedback") ?? "").trim().slice(0, 1000);
   if (feedback.length < 12) {
@@ -501,15 +662,35 @@ export async function rejectJob(formData: FormData) {
   });
   const latest = job?.submissions[0];
   if (latest) {
-    await prisma.reviewCheck.create({
-      data: {
-        submissionId: latest.id,
-        type: "AI_CODE_REVIEW",
-        passed: false,
-        summary: "Admin spot-check rejected the delivery.",
-        feedback,
-      },
+    assertIndependentReviewer({
+      reviewerId: DEFAULT_REVIEWER_ID,
+      submittingDeveloperId: latest.developerId,
     });
+    await prisma.$transaction([
+      prisma.reviewCheck.create({
+        data: {
+          submissionId: latest.id,
+          type: "AI_CODE_REVIEW",
+          passed: false,
+          summary: "Independent reviewer requested a revision.",
+          feedback,
+        },
+      }),
+      prisma.independentReview.upsert({
+        where: { submissionId: latest.id },
+        update: {
+          reviewerId: DEFAULT_REVIEWER_ID,
+          decision: "REVISION_REQUIRED",
+          notes: feedback,
+        },
+        create: {
+          submissionId: latest.id,
+          reviewerId: DEFAULT_REVIEWER_ID,
+          decision: "REVISION_REQUIRED",
+          notes: feedback,
+        },
+      }),
+    ]);
   }
   if (!job) throw new Error("Job not found.");
   const next = nextJobStatus(job.status, "REVIEW_REJECTED");
@@ -519,7 +700,7 @@ export async function rejectJob(formData: FormData) {
   });
   await recordEvent({ actorRole: role, action: "review.revision_required", jobId });
   refresh();
-  redirect("/admin");
+  redirect("/review");
 }
 
 export async function acceptDelivery(formData: FormData) {

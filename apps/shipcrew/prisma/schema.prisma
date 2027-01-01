@@ -72,6 +72,47 @@ enum LedgerEntryType {
   TEST_REFUND
 }
 
+enum DisciplineLaunchStatus {
+  PAID_PILOT
+  SYNTHETIC_DEMO
+  DISABLED
+}
+
+enum WorkerTier {
+  CANDIDATE
+  ENTRY
+  QUALIFIED
+  ADVANCED
+  REVIEWER
+}
+
+enum QualificationStatus {
+  PENDING
+  PASSED
+  EXPIRED
+  REVOKED
+}
+
+enum ValidationMethod {
+  DETERMINISTIC
+  HUMAN
+  BOTH
+}
+
+enum EvidenceStatus {
+  PASS
+  FAIL
+  BLOCKED
+  NOT_APPLICABLE
+}
+
+enum IndependentReviewDecision {
+  APPROVED
+  REVISION_REQUIRED
+  ESCALATED
+  REJECTED
+}
+
 model Client {
   id        String   @id @default(cuid())
   name      String
@@ -82,51 +123,64 @@ model Client {
 }
 
 model Developer {
-  id             String       @id @default(cuid())
-  name           String
-  email          String       @unique
-  school         String
-  bio            String
-  jobsCompleted  Int          @default(0)
-  reviewPassRate Float        @default(0)
-  qualified      Boolean      @default(false)
-  skillTier      String       @default("release-qa-foundation")
-  isOnline       Boolean      @default(false)
-  onlineUntil    DateTime?
-  createdAt      DateTime     @default(now())
-  jobs           Job[]
-  submissions    Submission[]
-  payouts        Payout[]
-  offers         Offer[]
+  id                   String                        @id @default(cuid())
+  name                 String
+  email                String                        @unique
+  school               String
+  bio                  String
+  jobsCompleted        Int                           @default(0)
+  reviewPassRate       Float                         @default(0)
+  qualified            Boolean                       @default(false)
+  skillTier            String                        @default("release-qa-foundation")
+  isOnline             Boolean                       @default(false)
+  isReviewer           Boolean                       @default(false)
+  onlineUntil          DateTime?
+  createdAt            DateTime                      @default(now())
+  jobs                 Job[]
+  submissions          Submission[]
+  payouts              Payout[]
+  offers               Offer[]
+  disciplineProfiles   WorkerDisciplineProfile[]
+  qualifications       WorkerTemplateQualification[]
+  availabilitySessions AvailabilitySession[]
+  dispatchCandidates   DispatchCandidate[]
+  chosenDispatches     DispatchDecision[]            @relation("ChosenDeveloper")
+  independentReviews   IndependentReview[]
 }
 
 model Job {
-  id             String            @id @default(cuid())
-  title          String
-  request        String
-  currentTools   String
-  links          String
-  deadline       DateTime?
-  status         JobStatus
-  spec           String?
-  clientNotes    String?
-  developerNotes String?
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
-  clientId       String
-  developerId    String?
-  client         Client            @relation(fields: [clientId], references: [id])
-  developer      Developer?        @relation(fields: [developerId], references: [id])
-  quote          Quote?
-  checklist      ChecklistItem[]
-  submissions    Submission[]
-  payout         Payout?
-  offers         Offer[]
-  workspace      Workspace?
-  artifacts      Artifact[]
-  revisions      RevisionRequest[]
-  ledgerEntries  LedgerEntry[]
-  auditEvents    AuditEvent[]
+  id                String             @id @default(cuid())
+  title             String
+  request           String
+  currentTools      String
+  links             String
+  deadline          DateTime?
+  status            JobStatus
+  spec              String?
+  clientNotes       String?
+  developerNotes    String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  clientId          String
+  developerId       String?
+  client            Client             @relation(fields: [clientId], references: [id])
+  developer         Developer?         @relation(fields: [developerId], references: [id])
+  quote             Quote?
+  checklist         ChecklistItem[]
+  submissions       Submission[]
+  payout            Payout?
+  offers            Offer[]
+  workspace         Workspace?
+  artifacts         Artifact[]
+  revisions         RevisionRequest[]
+  ledgerEntries     LedgerEntry[]
+  auditEvents       AuditEvent[]
+  disciplineId      String?
+  templateVersionId String?
+  requiredTier      WorkerTier         @default(ENTRY)
+  discipline        Discipline?        @relation(fields: [disciplineId], references: [id])
+  templateVersion   TemplateVersion?   @relation(fields: [templateVersionId], references: [id])
+  dispatchDecisions DispatchDecision[]
 }
 
 model Quote {
@@ -144,24 +198,29 @@ model Quote {
 }
 
 model ChecklistItem {
-  id        String            @id @default(cuid())
-  title     String
-  category  ChecklistCategory
-  done      Boolean           @default(false)
-  sortOrder Int
-  jobId     String
-  job       Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  id                  String              @id @default(cuid())
+  title               String
+  category            ChecklistCategory
+  done                Boolean             @default(false)
+  sortOrder           Int
+  jobId               String
+  job                 Job                 @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  templateCriterionId String?
+  templateCriterion   TemplateCriterion?  @relation(fields: [templateCriterionId], references: [id])
+  criterionEvidence   CriterionEvidence[]
 }
 
 model Submission {
-  id          String        @id @default(cuid())
-  notes       String
-  createdAt   DateTime      @default(now())
-  jobId       String
-  developerId String
-  job         Job           @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  developer   Developer     @relation(fields: [developerId], references: [id])
-  checks      ReviewCheck[]
+  id                String              @id @default(cuid())
+  notes             String
+  createdAt         DateTime            @default(now())
+  jobId             String
+  developerId       String
+  job               Job                 @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  developer         Developer           @relation(fields: [developerId], references: [id])
+  checks            ReviewCheck[]
+  criterionEvidence CriterionEvidence[]
+  independentReview IndependentReview?
 }
 
 model ReviewCheck {
@@ -272,4 +331,184 @@ model AnalyticsEvent {
   createdAt DateTime @default(now())
 
   @@index([name, createdAt])
+}
+
+model Discipline {
+  id                   String                    @id @default(cuid())
+  code                 String                    @unique
+  title                String
+  description          String
+  launchStatus         DisciplineLaunchStatus
+  createdAt            DateTime                  @default(now())
+  templates            ServiceTemplate[]
+  workerProfiles       WorkerDisciplineProfile[]
+  availabilitySessions AvailabilitySession[]
+  jobs                 Job[]
+}
+
+model ServiceTemplate {
+  id           String            @id @default(cuid())
+  slug         String            @unique
+  disciplineId String
+  title        String
+  description  String
+  active       Boolean           @default(false)
+  demoOnly     Boolean           @default(true)
+  createdAt    DateTime          @default(now())
+  discipline   Discipline        @relation(fields: [disciplineId], references: [id])
+  versions     TemplateVersion[]
+}
+
+model TemplateVersion {
+  id                  String                        @id @default(cuid())
+  serviceTemplateId   String
+  version             Int
+  title               String
+  description         String
+  minimumTier         WorkerTier
+  reviewPolicy        String
+  workspaceAdapter    String
+  clientPrice         Int
+  workerPay           Int
+  currency            String                        @default("USD")
+  estimatedMinutesMin Int
+  estimatedMinutesMax Int
+  approvedBy          String
+  effectiveAt         DateTime
+  retiredAt           DateTime?
+  serviceTemplate     ServiceTemplate               @relation(fields: [serviceTemplateId], references: [id])
+  criteria            TemplateCriterion[]
+  jobs                Job[]
+  qualifications      WorkerTemplateQualification[]
+
+  @@unique([serviceTemplateId, version])
+}
+
+model TemplateCriterion {
+  id                String           @id @default(cuid())
+  templateVersionId String
+  key               String
+  title             String
+  required          Boolean          @default(true)
+  validationMethod  ValidationMethod
+  evidenceType      String
+  sortOrder         Int
+  templateVersion   TemplateVersion  @relation(fields: [templateVersionId], references: [id])
+  checklistItems    ChecklistItem[]
+
+  @@unique([templateVersionId, key])
+}
+
+model WorkerDisciplineProfile {
+  id            String     @id @default(cuid())
+  developerId   String
+  disciplineId  String
+  tier          WorkerTier @default(CANDIDATE)
+  eligible      Boolean    @default(false)
+  nextMilestone String
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  developer     Developer  @relation(fields: [developerId], references: [id])
+  discipline    Discipline @relation(fields: [disciplineId], references: [id])
+
+  @@unique([developerId, disciplineId])
+  @@index([disciplineId, tier, eligible])
+}
+
+model WorkerTemplateQualification {
+  id                String              @id @default(cuid())
+  developerId       String
+  templateVersionId String
+  status            QualificationStatus @default(PENDING)
+  assessedAt        DateTime?
+  expiresAt         DateTime?
+  evidenceSummary   String
+  developer         Developer           @relation(fields: [developerId], references: [id])
+  templateVersion   TemplateVersion     @relation(fields: [templateVersionId], references: [id])
+
+  @@unique([developerId, templateVersionId])
+  @@index([templateVersionId, status, expiresAt])
+}
+
+model AvailabilitySession {
+  id           String     @id @default(cuid())
+  developerId  String
+  disciplineId String
+  startedAt    DateTime   @default(now())
+  expiresAt    DateTime
+  endedAt      DateTime?
+  developer    Developer  @relation(fields: [developerId], references: [id])
+  discipline   Discipline @relation(fields: [disciplineId], references: [id])
+
+  @@index([developerId, disciplineId, expiresAt])
+}
+
+model DispatchPolicyVersion {
+  id                 String             @id @default(cuid())
+  name               String
+  version            Int
+  skillWeight        Int                @default(40)
+  qualityWeight      Int                @default(25)
+  opportunityWeight  Int                @default(25)
+  availabilityWeight Int                @default(10)
+  active             Boolean            @default(false)
+  createdAt          DateTime           @default(now())
+  decisions          DispatchDecision[]
+
+  @@unique([name, version])
+}
+
+model DispatchDecision {
+  id                 String                @id @default(cuid())
+  jobId              String
+  policyVersionId    String
+  chosenDeveloperId  String?
+  operatorApprovedAt DateTime?
+  createdAt          DateTime              @default(now())
+  job                Job                   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  policyVersion      DispatchPolicyVersion @relation(fields: [policyVersionId], references: [id])
+  chosenDeveloper    Developer?            @relation("ChosenDeveloper", fields: [chosenDeveloperId], references: [id])
+  candidates         DispatchCandidate[]
+
+  @@index([jobId, createdAt])
+}
+
+model DispatchCandidate {
+  id                 String           @id @default(cuid())
+  dispatchDecisionId String
+  developerId        String
+  eligible           Boolean
+  rankScore          Int
+  reasonCodes        String
+  scoreBreakdown     String
+  dispatchDecision   DispatchDecision @relation(fields: [dispatchDecisionId], references: [id], onDelete: Cascade)
+  developer          Developer        @relation(fields: [developerId], references: [id])
+
+  @@unique([dispatchDecisionId, developerId])
+}
+
+model CriterionEvidence {
+  id               String           @id @default(cuid())
+  submissionId     String
+  checklistItemId  String
+  status           EvidenceStatus
+  validationMethod ValidationMethod
+  evidenceRef      String
+  reason           String
+  createdAt        DateTime         @default(now())
+  submission       Submission       @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  checklistItem    ChecklistItem    @relation(fields: [checklistItemId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, checklistItemId])
+}
+
+model IndependentReview {
+  id           String                    @id @default(cuid())
+  submissionId String                    @unique
+  reviewerId   String
+  decision     IndependentReviewDecision
+  notes        String
+  createdAt    DateTime                  @default(now())
+  submission   Submission                @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  reviewer     Developer                 @relation(fields: [reviewerId], references: [id])
 }

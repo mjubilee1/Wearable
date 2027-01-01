@@ -18,7 +18,18 @@ export const jobInclude = {
   ledgerEntries: { orderBy: { createdAt: "desc" as const } },
   submissions: {
     orderBy: { createdAt: "desc" as const },
-    include: { checks: true, developer: true },
+    include: {
+      checks: true,
+      developer: true,
+      criterionEvidence: true,
+      independentReview: { include: { reviewer: true } },
+    },
+  },
+  templateVersion: { include: { serviceTemplate: { include: { discipline: true } } } },
+  dispatchDecisions: {
+    orderBy: { createdAt: "desc" as const },
+    take: 1,
+    include: { policyVersion: true },
   },
 };
 

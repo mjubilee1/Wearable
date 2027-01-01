@@ -7,19 +7,27 @@ import { prisma } from "@/lib/prisma";
 import { DEFAULT_DEVELOPER_ID, requirePageRole } from "@/lib/session";
 
 async function ReviewIndex() {
-  const { role } = await requirePageRole("developer", "admin");
+  const { role } = await requirePageRole("developer", "reviewer", "admin");
   const submissions = await prisma.submission.findMany({
-    where: role === "developer" ? { developerId: DEFAULT_DEVELOPER_ID } : {},
+    where:
+      role === "developer"
+        ? { developerId: DEFAULT_DEVELOPER_ID }
+        : role === "reviewer"
+          ? { job: { status: { in: ["IN_REVIEW", "FINAL_CHECK"] } } }
+          : {},
     orderBy: { createdAt: "desc" },
     include: { job: true, developer: true, checks: true },
   });
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">Review pipeline</h1>
+      <h1 className="font-heading text-3xl font-semibold tracking-tight">
+        {role === "reviewer" ? "Independent review queue" : "Review pipeline"}
+      </h1>
       <p className="mt-2 max-w-2xl text-muted-foreground">
-        Each submission runs deterministic fixture checks before human QA.
-        Failures return with evidence-based feedback; no AI-only score releases a delivery.
+        {role === "reviewer"
+          ? "Open each ready submission, verify the scoped report and criterion evidence, then approve or request an actionable revision. You cannot review your own work."
+          : "Each submission runs deterministic fixture checks before independent human QA. Failures return with evidence-based feedback; no AI-only score releases a delivery."}
       </p>
       <div className="mt-8 grid gap-4">
         {submissions.map((submission) => {
@@ -31,7 +39,7 @@ async function ReviewIndex() {
                   <div>
                     <CardTitle>{submission.job.title}</CardTitle>
                     <CardDescription>
-                      {submission.developer.name} · {passed ? "Passed automated checks" : "Failed automated checks"}
+                      {submission.developer.name} · {passed ? "Ready for your decision" : "Blocked by automated checks"}
                     </CardDescription>
                   </div>
                   <StatusBadge status={submission.job.status} />

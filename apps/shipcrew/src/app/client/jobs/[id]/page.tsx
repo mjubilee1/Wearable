@@ -85,7 +85,11 @@ async function ClientJob({ params }: { params: Promise<{ id: string }> }) {
         <Card>
           <CardHeader>
             <CardTitle>Verified deliverable</CardTitle>
-            <CardDescription>Worker evidence reviewed by a ShipCrew operator. Review the report before accepting.</CardDescription>
+            <CardDescription>
+              Worker evidence independently reviewed by{" "}
+              {job.submissions[0]?.independentReview?.reviewer.name ?? "the reviewer queue"}.
+              Review the report before accepting.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             {job.artifacts.map((artifact) => (

@@ -1,17 +1,18 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-export type Role = "client" | "developer" | "admin";
+export type Role = "client" | "developer" | "reviewer" | "admin";
 
 export const ROLE_COOKIE = "shipcrew_role";
 export const DEFAULT_CLIENT_ID = "client_harbor";
 export const DEFAULT_DEVELOPER_ID = "dev_amina";
+export const DEFAULT_REVIEWER_ID = "reviewer_morgan";
 export const DEFAULT_ADMIN_ID = "operator_demo";
 
 export async function getRole(): Promise<Role> {
   const store = await cookies();
   const value = store.get(ROLE_COOKIE)?.value;
-  if (value === "developer" || value === "admin" || value === "client") {
+  if (value === "developer" || value === "reviewer" || value === "admin" || value === "client") {
     return value;
   }
   return "client";
@@ -29,6 +30,8 @@ export async function requireRole(...allowed: Role[]) {
         ? DEFAULT_CLIENT_ID
         : role === "developer"
           ? DEFAULT_DEVELOPER_ID
+          : role === "reviewer"
+            ? DEFAULT_REVIEWER_ID
           : DEFAULT_ADMIN_ID,
   };
 }
@@ -45,6 +48,8 @@ export async function requirePageRole(...allowed: Role[]) {
         ? DEFAULT_CLIENT_ID
         : role === "developer"
           ? DEFAULT_DEVELOPER_ID
+          : role === "reviewer"
+            ? DEFAULT_REVIEWER_ID
           : DEFAULT_ADMIN_ID,
   };
 }
@@ -55,6 +60,7 @@ export function isDemoRoleSwitcherEnabled() {
 
 export function homeForRole(role: Role) {
   if (role === "developer") return "/developer";
+  if (role === "reviewer") return "/review";
   if (role === "admin") return "/admin";
   return "/client";
 }

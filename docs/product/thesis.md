@@ -11,9 +11,9 @@ The buyer should purchase an outcome rather than recruit and supervise an indivi
 
 “Workstream” appeared in the founding specification only as a discarded placeholder. The product name is **ShipCrew**.
 
-## Initial wedge
+## Initial wedge and catalog boundary
 
-The founding specification proposes release QA and bug reproduction as the first commercial service because acceptance can be evidence-based and access can be constrained. The current clickable demo instead illustrates small-business integrations, automations, and fixes. That broader catalog is useful for demonstrating workflow states, but it is not evidence that those services are safe, repeatable, or commercially viable. Phase 1 should narrow the pilot path back to bounded release QA while retaining the demo scenarios as explicitly fictional examples.
+The updated master specification describes a multi-discipline managed-work platform. ShipCrew represents that future breadth through a versioned catalog, while keeping only engineering release QA as a paid-pilot candidate because acceptance can be evidence-based and access can be constrained. Accounting operations and business operations are synthetic demonstrations only, unavailable for purchase, and not evidence that those services are safe, repeatable, or commercially viable.
 
 Initial participants:
 
@@ -63,6 +63,7 @@ It weakens if buyers prefer existing tools or internal work, coordination remain
 
 - [Product requirements](prd.md)
 - [Phase 1 plan](phase-1-plan.md)
+- [V2 P0 implementation plan](v2-p0-plan.md)
 - [Clickable demo walkthrough](walkthrough.md)
 - [Business model](../business/model.md)
 - [Validation ledger and planned experiments](../business/validation.md)

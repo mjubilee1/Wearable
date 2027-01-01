@@ -19,13 +19,15 @@ test("completes buyer intake through worker evidence and buyer acceptance", asyn
   await page.getByRole("button", { name: "Approve scope for operator review" }).click();
   await expect(page.getByText("Operator safety review")).toBeVisible();
 
+  await page.getByRole("button", { name: "Worker" }).click();
+  await page.getByRole("button", { name: "Go online" }).click();
+
   await page.getByRole("button", { name: "Admin" }).click();
   const scopeSection = page.getByRole("heading", { name: "Scope and safety inbox" }).locator("..").locator("..");
   const scopeCard = scopeSection.getByText(title).locator('xpath=ancestor::*[@data-slot="card"][1]');
   await scopeCard.getByRole("button", { name: "Approve and dispatch" }).click();
 
   await page.getByRole("button", { name: "Worker" }).click();
-  await page.getByRole("button", { name: "Go online" }).click();
   await expect(page.getByRole("heading", { name: "Your offers" })).toBeVisible();
   const offerCard = page.getByText(title).locator('xpath=ancestor::*[@data-slot="card"][1]');
   await offerCard.getByRole("button", { name: "Accept offer" }).click();
@@ -59,12 +61,11 @@ test("completes buyer intake through worker evidence and buyer acceptance", asyn
     "Verified both requested fixture paths and recorded one reproducible postal-code validation defect.",
   );
   await page.getByRole("button", { name: "Validate and submit" }).click();
-  await expect(page.getByText("Automated review passed")).toBeVisible();
+  await expect(page.getByText("Ready for independent review")).toBeVisible();
 
-  await page.getByRole("button", { name: "Admin" }).click();
-  const reviewSection = page.getByRole("heading", { name: "Spot-check queue" }).locator("..");
-  const reviewCard = reviewSection.getByText(title).locator('xpath=ancestor::*[@data-slot="card"][1]');
-  await reviewCard.getByRole("button", { name: "Approve and deliver" }).click();
+  await page.getByRole("button", { name: "Reviewer" }).click();
+  await page.getByRole("link", { name: new RegExp(title) }).click();
+  await page.getByRole("button", { name: "Approve and deliver" }).click();
 
   await page.getByRole("button", { name: "Client" }).click();
   await page.getByRole("link", { name: new RegExp(title) }).click();
