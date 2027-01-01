@@ -23,3 +23,10 @@ This directory records architectural and product-delivery decisions for ShipCrew
 10. [ADR-010: Rubrics, reviewers, competency, and reputation](ADR-010-rubric-reviewer-competency-reputation.md) — **Proposed**
 11. [ADR-011: Voluntary availability and honest work status](ADR-011-voluntary-availability-honest-status.md) — **Proposed**
 12. [ADR-012: Measurement, economics, and privacy](ADR-012-measurement-economics-privacy.md) — **Proposed**
+13. [ADR-013: Versioned service catalog](ADR-013-versioned-service-catalog.md) — **Accepted**
+14. [ADR-014: Discipline-scoped tier and template qualification](ADR-014-discipline-tier-qualification.md) — **Accepted**
+15. [ADR-015: Deterministic operator-approved dispatch](ADR-015-deterministic-operator-dispatch.md) — **Accepted**
+16. [ADR-016: Criterion evidence and independent review](ADR-016-criterion-evidence-independent-review.md) — **Accepted**
+17. [ADR-017: Incremental durable control-plane adoption](ADR-017-incremental-durable-control-plane.md) — **Accepted**
+18. [ADR-018: Outcome-led product and constrained assistance](ADR-018-outcome-led-assistance.md) — **Accepted**
+19. [ADR-019: Commercial evidence and launch gates](ADR-019-commercial-evidence-gates.md) — **Accepted**
