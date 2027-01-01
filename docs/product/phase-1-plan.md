@@ -1,6 +1,6 @@
 # ShipCrew Phase 1 plan
 
-Status: proposed implementation and evidence gates
+Status: implementation in progress; external-pilot gates remain proposed and unmet
 Last updated: January 1, 2027
 
 ## Objective
@@ -11,7 +11,21 @@ The slice remains free to access and uses simulated fixed-price work economics. 
 
 ## Current foundation
 
-`apps/shipcrew` currently has buyer, developer, admin, and review routes; Prisma/SQLite models; seeded fictional scenarios; deterministic delayed “AI” scoping and review; quote acceptance; job claim; checklist/notes; submission; admin approval/rejection; and simulated payout records. Authorization, true tenancy, atomic dispatch, artifacts, workspace isolation, real evidence checks, durable production persistence, and automated tests are not present.
+`apps/shipcrew` now has a public landing page, demo-role-gated buyer/worker/admin pages, client-excluding review detail, fixed-principal scoped client/developer queries, a release-QA intake, buyer and operator approvals, qualification and voluntary availability, expiring offers with decline/revoke, conditional transactional offer acceptance, a persisted workspace/report, DB-backed text artifacts, a deterministic mock copilot and review, human approval/rejection, buyer acceptance/revision, simulated payout/ledger records, audit/analytics events, domain tests, and Playwright happy-path/mobile tests.
+
+These are internal fixture controls, not production controls. The role cookie is browser-controlled and there is no real authentication, organization membership, or tenant model. SQLite and the Vercel `/tmp` copy are demo-only. The workspace is not provisioned, artifacts are database text rather than signed object storage, review checks are note/checklist heuristics, and there is no arbitrary runner, upload pipeline, payment provider, webhook, outbox, dispute flow, production telemetry, or independent security review.
+
+## Implementation status at this checkpoint
+
+| Gate | Current evidence | Remaining before exit |
+| --- | --- | --- |
+| 0 — truth and safety | UI labels simulated money/checks; role/action guards; explicit transitions and unit tests; demo role switch disabled in production unless `SHIPCREW_DEMO_MODE=true` | Complete safe-default flag matrix, authenticated policy inventory, and recorded review evidence |
+| 1 — domain and persistence | Offer/workspace/artifact/revision/ledger/audit/analytics models; conditional acceptance transaction; idempotent ledger keys | Organizations/memberships, versioned orders, unique assignment constraints, minor-unit money, outbox, PostgreSQL and concurrency/isolation tests |
+| 2 — intake and dispatch | QA intake, authorization confirmation, buyer/operator approval, qualified online supply, expiring offer, decline/revoke | Structured risk/clarification, manual dispatch, expiry processing, reassignment, no-supply/duplicate/expiry browser coverage |
+| 3 — workspace and evidence | Persisted report/save-resume, checklist, static controlled fixture, DB text artifact, deterministic copilot | Provisioner/runner interface, validated storage, artifact ACL/version/hash, failure/retry/cleanup and malicious-path tests |
+| 4 — review and economics | Heuristic checks, human gate, buyer evidence view, acceptance/revision, append-style simulated ledger | Real fixture checks, independent reviewer identity, dispute, complete revision E2E, outbox/idempotent command processing |
+| 5 — quality and internal release | Domain tests and Playwright happy-path/mobile smoke tests | Integration/auth/concurrency/a11y/adversarial suites, observability, runbooks, recorded full command evidence |
+| 6 — external pilot | No gate evidence | All controls below, legal/operational review, independent security review, and explicit authorization |
 
 ## Architecture approach
 

@@ -6,7 +6,7 @@ Applies to: `apps/shipcrew`
 
 ## Purpose and scope
 
-ShipCrew is a clickable demonstration of a managed software-work service. A client submits a request, deterministic fixture logic produces a scope and quote, a developer claims and works the job, mock automated checks evaluate a submission, and an admin performs a final spot-check.
+ShipCrew is a clickable release-QA demonstration. A client submits an authorized fixture request, deterministic logic produces a scope and quote, an operator approves dispatch, a qualified online worker accepts an expiring offer, the worker saves a structured report, mock checks evaluate it, an admin performs a final spot-check, and the client accepts or requests revision.
 
 This document distinguishes:
 
@@ -38,7 +38,7 @@ flowchart LR
   subgraph SC["ShipCrew application boundary: apps/shipcrew"]
     UI["Next.js 16 App Router<br/>React 19 server-rendered pages"]
     SA["Server Actions<br/>src/lib/actions.ts"]
-    Q["Read queries<br/>Prisma in pages and src/lib/queries.ts"]
+    Q["Role-scoped fixture reads<br/>Prisma in pages and src/lib/queries.ts"]
     MOCK["Deterministic mock AI<br/>src/lib/ai.ts"]
     SESSION["Demo role cookie<br/>src/lib/session.ts"]
     ORM["Prisma Client 6"]
@@ -60,7 +60,7 @@ flowchart LR
   SEED --> DB
 ```
 
-The browser is outside the trusted application boundary. The role cookie is a UI convenience, not an identity or authorization credential. SQLite is fixture storage, not a durable multi-instance database. On Vercel, the seeded database is copied to `/tmp`; writes are instance-local and non-durable.
+The browser is outside the trusted application boundary. Current pages/actions enforce demo roles and fixed-principal client/developer scope, but the role cookie is browser-controlled and is not authentication or a production authorization credential. SQLite is fixture storage, not a durable multi-instance database. On Vercel, the seeded database is copied to `/tmp`; writes are instance-local and non-durable.
 
 ## Current runtime and deployment
 
@@ -72,12 +72,16 @@ The browser is outside the trusted application boundary. The role cookie is a UI
 | Reads | Prisma calls in route components plus `src/lib/queries.ts` |
 | Persistence | Prisma `6.16.2` with SQLite |
 | Fixture setup | `prisma db push` and `prisma db seed`; seed resets demo records |
-| Session | Unsigned role selection stored as `shipcrew_role`; fixed client/developer IDs |
+| Session | HttpOnly `shipcrew_role` cookie; demo role guards; fixed client/developer IDs; switcher disabled in production unless explicitly enabled |
 | AI | Delayed deterministic functions for scoping, pricing, and review |
-| Payments | No provider; a `Payout` fixture row is marked `PAID` on admin approval |
-| Runner | None |
-| Upload/object storage | None |
+| Dispatch | Qualification/availability fixtures, expiring offers, decline/revoke, transactional conditional acceptance |
+| Workspace/artifact | Persisted structured report and assignment-linked text artifact in SQLite; no provisioner, file bytes, hashes, or signed storage |
+| Payments | No provider; admin approval records pending simulated earning, buyer acceptance marks fixture payout `PAID` |
+| Audit/analytics | Major actions append role/action/job metadata rows; no authenticated actor, trace ID, immutability or outbox |
+| Runner | None; the controlled fixture is static UI |
+| Upload/object storage | None; artifact content is database text |
 | Background processing | None; all mutations run inline |
+| Tests | Domain tests and Playwright happy-path/mobile smoke tests |
 | Deployment | One Next.js deployment; Vercel instructions exist for the demo |
 | Durability | Local SQLite in development; ephemeral `/tmp` copy on Vercel |
 
@@ -89,13 +93,16 @@ The code is a modular monolith at deployment level, but its boundaries are curre
 
 | Module | Current location and responsibility | Important limitation |
 | --- | --- | --- |
-| Presentation | `src/app/**`, `src/components/**` | Routes often query Prisma directly; role-specific pages are not authorization boundaries. |
-| Application commands | `src/lib/actions.ts` | Commands combine validation, orchestration, state transition, and persistence. |
-| Application reads | `src/lib/queries.ts` and direct Prisma reads in pages | No tenant-scoped repository API; several indexes display all seeded records. |
+| Presentation | `src/app/**`, `src/components/**` | Buyer/worker/admin pages require demo roles; `/` is public and review detail only excludes client; cookie authority is not real identity. |
+| Application commands | `src/lib/actions.ts` | Role/scoped checks and domain transitions exist, but commands still combine validation, orchestration, and persistence. |
+| Application reads | `src/lib/queries.ts` and direct Prisma reads in pages | Fixed client/developer scoping exists; no organization-scoped repository API; admin is global. |
 | Intake/review fixture | `src/lib/ai.ts` | Deterministic string heuristics only; “AI” and “security scan” labels do not imply real analysis. |
-| Identity/session fixture | `src/lib/session.ts` | Cookie selects a role; fixed principals; no authentication or authorization. |
-| Persistence adapter | `src/lib/prisma.ts`, `prisma/schema.prisma` | SQLite and broad Prisma access; no transaction-oriented domain repositories. |
+| Identity/session fixture | `src/lib/session.ts` | Cookie selects and gates a demo role; fixed principals; no authentication, membership or real tenancy. |
+| Domain policy | `src/lib/domain.ts` | Explicit job transitions, offer activity and report validation; no entity versions or full policy service. |
+| Persistence adapter | `src/lib/prisma.ts`, `prisma/schema.prisma` | SQLite; offer acceptance and selected multi-row changes use transactions, but no transaction-oriented repositories. |
+| Dispatch/workspace/economics | Models and actions for offers, workspace, artifacts, revisions and ledger | Fixture-only; no durable expiry worker, provisioner, object storage, payment or dispute. |
 | Seed/fixtures | `prisma/seed.ts` | Destructively resets demo tables and creates fictional records. |
+| Automated tests | `src/lib/domain.test.ts`, `e2e/*.spec.ts` | Unit policy plus happy-path/mobile smoke only; no auth-negative, concurrency, storage or full a11y suite. |
 | Formatting/UI state | `src/lib/format.ts`, UI components | Display helpers only; not a source of domain truth. |
 
 Before an external pilot, preserve the single deployment but introduce internal modules under a domain/application/infrastructure split. Page and action code should call module services rather than Prisma directly.
@@ -106,15 +113,15 @@ Before an external pilot, preserve the single deployment but introduce internal 
 | --- | --- | --- |
 | `/` | Marketing/demo landing page | None |
 | `/submit` | Client intake form | `submitIntake` creates job, quote, and checklist |
-| `/client` | Lists every seeded job while showing the fixture client | None |
-| `/client/jobs/[id]` | Request, quote, checklist, and status | `acceptQuote` |
-| `/developer` | Open-job queue and all assigned fixture jobs | `claimJob` |
-| `/developer/jobs/[id]` | Spec, checklist, notes, submission | checklist toggle, note save, submit |
-| `/review` | All submissions and mock check results | None |
-| `/review/[id]` | Submission and check details | None |
-| `/admin` | Counts, spot-check queue, margins, roster | approve/deliver or reject |
+| `/client` | Jobs for fixed fixture client `client_harbor` | None |
+| `/client/jobs/[id]` | Editable quote, timeline, report artifact and buyer decision | approve scope, accept delivery, request revision |
+| `/developer` | Availability, pending offers, and assignments for `dev_amina` | online/offline, accept/decline offer |
+| `/developer/jobs/[id]` | Static fixture, checklist, persisted report, copilot, submission | checklist/report/copilot writes, submit |
+| `/review` | Admin: all submissions; developer: own fixed-principal submissions | None |
+| `/review/[id]` | Admin or owning fixture developer submission/check details | None |
+| `/admin` | Scope inbox, review queue, status counts, economics, roster | approve scope, approve/deliver, reject |
 
-There are no route handlers for public APIs or webhooks. Dynamic route identifiers are accepted from the URL and looked up directly. Current pages and Server Actions do not enforce role, client ownership, developer assignment, or organization membership.
+There are no route handlers for public APIs or webhooks. Buyer/worker/admin pages and all Server Actions enforce demo roles; `/` is public and review detail excludes the client role without a positive `requireRole` check. Client/developer resources are filtered against fixed fixture IDs. There is no authenticated subject, organization membership, general tenant boundary, or comprehensive negative-test evidence; admin access is global.
 
 ## Current data model
 
@@ -122,13 +129,20 @@ There are no route handlers for public APIs or webhooks. Dynamic route identifie
 erDiagram
   Client ||--o{ Job : requests
   Developer o|--o{ Job : assigned
+  Developer ||--o{ Offer : receives
+  Job ||--o{ Offer : dispatches
   Job ||--o| Quote : has
   Job ||--o{ ChecklistItem : contains
+  Job ||--o| Workspace : has
+  Job ||--o{ Artifact : produces
+  Job ||--o{ RevisionRequest : receives
   Job ||--o{ Submission : receives
   Developer ||--o{ Submission : authors
   Submission ||--o{ ReviewCheck : evaluated_by
   Job ||--o| Payout : records
   Developer ||--o{ Payout : credited_to
+  Job ||--o{ LedgerEntry : records
+  Job o|--o{ AuditEvent : records
 ```
 
 Key current constraints:
@@ -137,25 +151,29 @@ Key current constraints:
 - A `Job` has one client and at most one developer.
 - `Quote.jobId` and `Payout.jobId` are unique.
 - Child quote, checklist, submission, review-check, and payout relationships use selected cascade deletes.
-- Prices and payout amounts are integers, displayed as US dollars; currency is not stored.
-- Timestamps are Prisma `DateTime`; there is no explicit tenant, membership, audit, idempotency, version, or outbox model.
+- Prices and payout amounts are integers displayed as whole currency units. Quotes and ledger rows default currency to `USD`, but amounts are not modeled as minor units.
+- Offer uniqueness is `(jobId, developerId)`. Acceptance uses conditional `updateMany` operations inside a transaction, but there is no database constraint for one active assignment.
+- Ledger idempotency keys are unique and used for review-approved and buyer-accepted events.
+- Audit and analytics tables exist, but there is no explicit tenant, membership, entity version, authenticated actor, trace ID, immutability enforcement, or outbox model.
 
 `Job.status` is the current aggregate workflow:
 
 ```text
 AWAITING_QUOTE
-  -> SCOPED
+  -> PENDING_SCOPE_REVIEW
+  -> QUEUED
   -> IN_PROGRESS
-  -> AUTOMATED_REVIEW
-  -> FINAL_CHECK
+  -> IN_REVIEW
   -> DELIVERED
+  -> ACCEPTED
 
-AUTOMATED_REVIEW -> REVIEW_FAILED
-FINAL_CHECK      -> REVIEW_FAILED
-REVIEW_FAILED    -> AUTOMATED_REVIEW
+IN_REVIEW       -> REVIEW_FAILED
+DELIVERED       -> CHANGES_REQUESTED
+REVIEW_FAILED   -> IN_REVIEW
+CHANGES_REQUESTED -> IN_REVIEW
 ```
 
-These transitions describe intended UI flow, not a fully enforced state machine. Several actions update related records in separate database calls. A failure can therefore leave partial state.
+`src/lib/domain.ts` enforces these transitions for current actions and also defines cancellation transitions, although no cancellation action/UI exists. Legacy seed states (`SCOPED`, `AUTOMATED_REVIEW`, `FINAL_CHECK`) remain for fixture history. Selected related writes use transactions; event recording occurs afterward in a separate transaction, so audit/analytics are not atomic with the business mutation.
 
 ## Current request and data flow
 
@@ -175,26 +193,29 @@ sequenceDiagram
   Mock-->>Actions: title, scope, prices, checklist
   Actions->>DB: Create Job + Quote + Checklist
   Client->>Actions: acceptQuote(jobId)
-  Actions->>DB: Quote accepted, Job SCOPED
-  Developer->>Actions: claimJob(jobId)
-  Actions->>DB: Read then update Job IN_PROGRESS
-  Developer->>Actions: Save checklist and notes
+  Actions->>DB: Quote accepted, Job PENDING_SCOPE_REVIEW
+  Admin->>Actions: approveScope(jobId)
+  Actions->>DB: Job QUEUED; optional offer
+  Developer->>Actions: Go online; accept offer
+  Actions->>DB: Conditional offer + assignment transaction; Workspace READY
+  Developer->>Actions: Save checklist and structured report
   Developer->>Actions: submitForReview(jobId, notes)
-  Actions->>DB: Job AUTOMATED_REVIEW
   Actions->>Mock: runAutomatedReview(...)
   Mock-->>Actions: Four heuristic checks
-  Actions->>DB: Create Submission and checks
-  Actions->>DB: Job FINAL_CHECK or REVIEW_FAILED
+  Actions->>DB: Submission, checks, text artifact; Job IN_REVIEW or REVIEW_FAILED
   Admin->>Actions: approveJob(jobId) or rejectJob(jobId)
-  Actions->>DB: Deliver + fixture payout, or return job
+  Actions->>DB: Deliver + pending simulated ledger, or return job
+  Client->>Actions: acceptDelivery(jobId) or requestRevision(jobId)
+  Actions->>DB: ACCEPTED + released simulated ledger, or CHANGES_REQUESTED
 ```
 
 Current high-risk flow facts:
 
-- `claimJob` performs a read followed by an update without a transaction, conditional update, or uniqueness guard. Concurrent claims can overwrite assignment.
-- IDs and role claims originate in browser-controlled requests.
-- `acceptQuote`, checklist changes, note writes, submissions, approvals, and rejections lack actor authorization checks.
-- Approval changes the job and payout in separate operations and calls the payout “paid” without a payment provider.
+- `claimJob` is now an alias of `acceptOffer`. Acceptance checks qualification, online status, pending/unexpired offer, and conditionally updates both offer and unassigned queued job inside one transaction. This is basic race protection, but SQLite and the absence of a unique active-assignment constraint or concurrency integration test are not sufficient for an external pilot.
+- IDs and role authority still originate in a browser-controlled demo cookie. Fixed client/developer scope is enforced server-side, but there is no authenticated actor or organization.
+- Current actions apply demo roles, scoped lookups, and explicit job transitions. Coverage is incomplete: no generalized policy layer, expected versions, command idempotency, negative authorization suite, cancellation, reassignment, or dispute.
+- Admin approval creates a pending simulated earning; only buyer acceptance marks the fixture payout `PAID`. There is no payment provider or funds movement.
+- Structured reports and artifacts are stored as ordinary SQLite text, with no immutable content version, hash, scan, object ACL, signed access, or retention implementation.
 - Mock review only checks note length, checklist completion, and whether notes contain a few secret-related words.
 
 ## Data contracts
@@ -363,7 +384,7 @@ No paid cloud resource, real payment, or external runner should be provisioned m
 
 ## Observability evolution
 
-Current observability is limited to framework/process output. There is no structured audit or production monitoring.
+Current observability includes framework/process output plus SQLite `AuditEvent` and `AnalyticsEvent` rows for major actions. Those rows record a demo role, action/name, optional job ID, timestamp, and small JSON metadata. They are useful fixture instrumentation, not a production audit system: they are not atomic with the preceding business mutation, actor-authenticated, immutable, trace-correlated, access-controlled, exported, monitored, or delivered through an outbox.
 
 Before an external pilot, add:
 
@@ -404,7 +425,7 @@ Current ShipCrew is not suitable for external users. Launch is blocked on, at mi
 - Real authentication, organization membership, role authorization, and assignment-scoped access.
 - PostgreSQL durability, migrations, backup/restore, transaction boundaries, and concurrency controls.
 - Runtime input validation, CSRF/session hardening, rate limits, and abuse controls.
-- Atomic dispatch and idempotent state transitions.
+- Production-grade atomic dispatch and idempotent state transitions, including PostgreSQL concurrency evidence and unique constraints. The current conditional SQLite transaction is fixture evidence only.
 - Private artifact storage, upload validation/scanning, access grants, and retention—if uploads are included.
 - A constrained AI provider design and prompt-injection tests—if live AI is included.
 - A separately reviewed hardened runner and network policy—if external sites or code execution are included.

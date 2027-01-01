@@ -11,9 +11,9 @@ The initial commercial hypothesis is release QA and bug reproduction for technic
 
 ## Free product access versus work economics
 
-The current product is a **free clickable demo**. It has no checkout, live invoice, card authorization, charge, payout, escrow, or revenue. Clicking “Accept quote,” “Claim,” or “Approve and deliver” changes demo database records only.
+The current product is a **free clickable demo**. It has no checkout, live invoice, card authorization, charge, payout, escrow, or revenue. Approving a scope, accepting a worker offer, approving delivery, or accepting the result changes SQLite fixture records only.
 
-The demo also displays **simulated fixed-price work economics**: customer price, developer pay, margin, earnings, and payout status. These amounts explain a potential model but are not actual prices, wages, offers, earnings, transactions, revenue, or evidence. Any pilot price and worker terms require explicit, separate agreements and readiness.
+The demo also displays **simulated fixed-price work economics**: customer price, worker pay, margin, earnings, payout status, and append-style ledger entries. Admin post-review approval records a pending simulated earning; buyer acceptance records it as released and marks a fixture payout `PAID`. No money moves. These amounts explain a potential model but are not actual prices, wages, offers, earnings, transactions, revenue, or evidence. Any pilot price and worker terms require explicit, separate agreements and readiness.
 
 ## Participants and value hypotheses
 
@@ -21,7 +21,7 @@ The demo also displays **simulated fixed-price work economics**: customer price,
 - **Worker hypothesis:** transparent scope, voluntary acceptance, structured tools, qualified review, and documented outcomes improve access to meaningful paid work.
 - **ShipCrew hypothesis:** standard contracts and AI-assisted coordination reduce cost enough to fund fair worker pay, independent review, rework, infrastructure, and support.
 
-None has yet been validated by the documents or demo.
+None has yet been validated by the documents or demo. Seeded offers, acceptance, ledger rows, and QA outcomes are implementation fixtures and must not be counted as demand, worker interest, quality, revenue, or willingness to pay.
 
 ## Illustrative unit economics
 

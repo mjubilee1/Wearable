@@ -115,6 +115,8 @@ The current app is a free clickable demo. All quotes, prices, margins, developer
 
 ## Acceptance criteria for Phase 1
 
+The bullets below are exit criteria, not claims of completion. At the January 1, 2027 checkpoint, the fixture happy path is implemented and browser-tested, while the full Phase 1 gate is **not accepted**: structured clarification/risk intake beyond editable scope text, organization tenancy, production authentication, PostgreSQL concurrency evidence, real artifact storage, dispute, outbox, comprehensive negative authorization tests, accessibility verification, and independent security review remain missing. The current operator UI can approve and dispatch, but cannot reject or cancel an unsafe scope.
+
 - A buyer can create, clarify, edit, approve, and track a bounded QA work order.
 - An operator can stop unsafe/unauthorized work and approve valid work for dispatch.
 - Only a qualified, online worker can receive the offer; accept is race-safe and decline has no penalty.
@@ -145,18 +147,19 @@ North-star candidate after real payments exist: verified paid work completed suc
 | --- | --- | --- |
 | Access | Free local/demo access | Still free product/demo access; separately contracted pilot only after gates |
 | Money | Integer quote/pay/payout records; no transaction | Explicit simulated immutable ledger; still no real money |
-| Identity | Cookie role value; fixed client/developer IDs | Development-only role switch plus server-enforced user/org/assignment policy |
-| Tenancy | Client list exposes every seeded job; detail lookups are unscoped | Strict tenant and assignment isolation |
-| Intake | Request/tools/link/date; mock deterministic scoping | Versioned structured QA intake, clarification, buyer/operator approval |
-| Catalog | Broad integration/fix examples | One bounded release-QA/bug-reproduction template |
-| Dispatch | Any viewer can claim a scoped job; check/update is non-atomic | Qualification, voluntary availability, expiring offer, transactional accept |
-| Workspace | Spec, checklist, notes, submit form | Controlled fixture, persisted report/evidence, versions, escalation, recovery |
-| AI | Delayed deterministic functions labeled mock in some UI | Typed mock provider by default, constrained tools/context, complete labeling/audit |
+| Identity | Cookie-selected demo role; role checks; fixed client/developer IDs | Real authenticated session plus server-enforced user/org/assignment policy |
+| Tenancy | Client/developer list and detail queries scope to fixed fixture IDs; admin is global; no organizations | Strict tenant and assignment isolation with negative tests |
+| Intake | Release-QA request/tools/reference/date, authorization checkbox, editable mock scope, buyer and operator approval | Versioned structured QA intake, risk questions, clarification, and authorization evidence |
+| Catalog | New intake is bounded release QA; legacy broad examples remain seeded | One bounded release-QA/bug-reproduction template |
+| Dispatch | Seeded qualification, voluntary availability, 30-minute offer, decline/revoke, transactional conditional accept | Manual dispatch, durable expiry/reassignment, unique constraints and PostgreSQL concurrency proof |
+| Workspace | Static controlled-fixture card, persisted report/checklist, save/resume, DB text artifact | Provisioned controlled fixture, validated evidence storage, versions, escalation, recovery |
+| AI | Delayed deterministic scope/review plus deterministic task copilot; major actions audited | Typed provider boundary, constrained context/tools, schemas, citations, redaction, limits |
 | Review | Note heuristics and checklist state simulate four checks | Deterministic fixture checks plus independent human review |
-| Artifacts | No actual upload/download evidence workflow | Validated assignment-scoped artifact lifecycle |
-| Delivery | Admin sets Delivered; client cannot accept/revise/dispute | Evidence delivery and buyer decision paths |
+| Artifacts | Assignment-linked QA report content stored in SQLite and rendered to the client; no files, hashes, signed access, or object storage | Validated assignment-scoped artifact lifecycle |
+| Delivery | Human admin gate; buyer can inspect the text report and accept or request revision; no dispute | Complete evidence, revision/resubmission, cancellation, and dispute paths |
+| Audit/analytics | Major actions append audit and analytics rows with role/action/job metadata | Authenticated actor, before/after state, reason, trace ID, immutability and outbox |
 | Data | Prisma + SQLite; serverless writes may not persist | PostgreSQL before external pilot, migrations, backup/restore |
-| Tests/ops | No test scripts or production readiness shown | Domain/auth integration and E2E tests, observability and incident readiness |
+| Tests/ops | Domain unit tests; Playwright happy path and narrow-width smoke tests; no production readiness evidence | Domain/auth/concurrency integration and comprehensive E2E/a11y tests, observability and incident readiness |
 | Production | Demo can be built/deployed but is not pilot-ready | Production/external providers off until security and readiness gates pass |
 
 ## Related documents

@@ -4,7 +4,7 @@ Status: Draft threat model; not a security review
 Last updated: 2027-01-01
 Applies to: `apps/shipcrew` current demo and the proposed external-pilot architecture
 
-> **Demo-only warning:** ShipCrew currently uses an unauthenticated role-switching cookie, fixed fixture identities, broad record queries, SQLite fixture data, deterministic mock “AI” checks, and simulated payout records. It is not production-ready and must not hold customer secrets, personal data, production credentials, real payment data, or untrusted code. Do not expose it to external users as a secure service. No real payments and no external runner are enabled.
+> **Demo-only warning:** ShipCrew currently uses an unauthenticated role-switching cookie, fixed fixture identities, fixed-principal scoped client/developer queries, global admin access, SQLite fixture data, deterministic mock “AI” checks, DB-backed text artifacts, and simulated payout/ledger records. Its role and scope guards reduce accidental fixture misuse but are not real authentication or tenant authorization. It is not production-ready and must not hold customer secrets, personal data, production credentials, real payment data, or untrusted code. Do not expose it to external users as a secure service. No real payments, uploads, webhooks, or external runner are enabled.
 
 This document identifies threats and required controls. It does not claim that a security assessment, penetration test, legal review, payment review, or production-readiness review has been completed.
 
@@ -17,7 +17,7 @@ Related architecture: [ShipCrew system architecture](../architecture/system.md).
 - Next.js 16 App Router pages and Server Actions in `apps/shipcrew`.
 - Demo role cookie and fixed fixture principals.
 - Prisma/SQLite data access and seeded records.
-- Intake, quote, claim, checklist, notes, submission, review, approval, rejection, and fixture payout flows.
+- Intake, quote, scope approval, availability, offer acceptance/decline, checklist, workspace report, submission, review, delivery acceptance/revision, audit/analytics, and fixture ledger/payout flows.
 - Proposed authentication, PostgreSQL, object storage, AI provider, webhook, observability, and isolated-runner boundaries.
 - Source, dependency, build, deployment, and operator access risks.
 
@@ -131,6 +131,7 @@ Every arrow crossing a boundary needs authentication where applicable, authoriza
 - The current deployment is operated only as a disposable, access-limited demonstration.
 - Users are never instructed to enter credentials, access tokens, private source, payment details, regulated data, or personal customer data into the demo.
 - Current link fields are displayed as text and are not fetched by the application.
+- Current artifacts are report text in SQLite. They are not uploaded files, immutable signed objects, or evidence from an executed fixture.
 - There is no current artifact upload endpoint, open proxy, arbitrary command endpoint, live model provider, webhook endpoint, or payment provider.
 - A future external pilot will use authenticated server sessions and PostgreSQL before accepting external users.
 - A future runner, if approved, will be a separate security boundary and not a library call or privileged container in the control plane.
@@ -144,22 +145,22 @@ The following gaps are present in the current demo:
 
 - The role cookie is user-controlled and is not authentication.
 - Fixed default client/developer IDs are used for actions.
-- Server Actions do not check role, organization membership, client ownership, or developer assignment.
-- Several pages intentionally list every seeded job or submission.
-- Dynamic resource IDs and hidden form IDs are direct object references without ownership checks.
-- `claimJob` has a time-of-check/time-of-use race and can double assign or overwrite an assignment.
-- Related state changes are often separate writes rather than one transaction.
-- There is no idempotency, entity version, audit event, outbox, or replay defense.
+- Server Actions and pages check the demo role and fixed fixture client/developer scope. They do not authenticate a user, resolve organization membership, or provide general multi-tenant authorization; the admin role can read all fixture jobs.
+- Dynamic resource IDs and hidden form IDs remain untrusted. Current scoped lookups reduce fixture IDOR exposure for client/developer roles but do not replace authenticated ownership policy or comprehensive negative tests.
+- `claimJob` delegates to offer acceptance, which checks qualification, online status and expiry and conditionally updates the offer and unassigned queued job inside one transaction. There is still no PostgreSQL concurrency test, unique active-assignment constraint, command idempotency, expected version, or durable expiry/retry processing.
+- Several related state changes use transactions, while audit/analytics recording occurs afterward and can diverge on failure.
+- Audit and analytics events and unique ledger idempotency keys exist. There is no authenticated actor, entity version, immutable audit guarantee, transactional outbox, provider replay defense, or command-level idempotency.
 - Form data lacks comprehensive runtime schema, length, URL, and business-rule validation.
 - There is no explicit CSRF design beyond framework defaults and a `SameSite=Lax` demo cookie.
 - There are no documented rate limits, abuse controls, security headers baseline, or session revocation.
 - SQLite in Vercel `/tmp` is ephemeral and cannot coordinate multiple instances.
 - “AI review” and “security scan” are simple deterministic heuristics; they are not security controls.
-- Payout rows marked `PAID` are simulated and are not backed by a provider or funds movement.
-- No production audit log, structured security telemetry, incident process, or tested restore process exists.
+- Payout rows marked `PAID` after fixture buyer acceptance are simulated and are not backed by a provider or funds movement.
+- Fixture audit/analytics rows exist, but no production audit log, structured security telemetry, incident process, or tested restore process exists.
 - There is no upload pipeline, malware scanning, object ACL, signed download, or retention implementation.
 - There is no external runner or isolation implementation.
-- Dependency and CI security controls have not been documented or verified here.
+- Domain and Playwright tests exist, but they do not prove cross-role/tenant denial, PostgreSQL concurrency, artifact security, webhooks, runner isolation, or complete accessibility. Dependency and CI security controls have not been independently verified here.
+- No independent security review has been completed.
 
 ## STRIDE threat analysis
 
@@ -167,8 +168,8 @@ The following gaps are present in the current demo:
 
 | Threat | Current exposure | Required control before external pilot |
 | --- | --- | --- |
-| Change `shipcrew_role` to admin/developer | Trivial; cookie only changes presentation but actions are also unprotected | Real identity provider, server-side session, secure/HttpOnly/SameSite cookie, role from membership, deny by default |
-| Submit another user or organization ID | IDs are accepted from forms/routes without actor binding | Derive actor/org from session; never accept authority-bearing identity from request |
+| Change `shipcrew_role` to admin/developer | Trivial; the HttpOnly cookie gates pages/actions but the browser can select any demo role | Real identity provider, server-side session, secure/HttpOnly/SameSite cookie, role from membership, deny by default |
+| Submit another resource ID | Fixed client/developer scope is checked, but there is no authenticated actor or organization binding | Derive actor/org from session; never accept authority-bearing identity from request |
 | Session theft/fixation | No real session design | Rotation after login/privilege change, short idle/absolute expiry, revocation, CSRF defenses, device/session visibility |
 | Forged provider webhook | No endpoint now | Verify signature over raw body, timestamp tolerance, endpoint secret rotation, provider account binding |
 | Operator impersonation | No production operator access model | Phishing-resistant MFA, separate privileged role, just-in-time elevation, immutable audit |
@@ -177,27 +178,27 @@ The following gaps are present in the current demo:
 
 | Threat | Current exposure | Required control |
 | --- | --- | --- |
-| Change job/quote/checklist/submission by ID | Server Actions trust direct IDs | Scoped repository lookups and policy checks on every command |
-| Manipulate price or payout | Current amounts are server-generated, but approval directly marks payout paid | Server-side pricing rules, immutable quote versions, currency, ledger, provider reconciliation |
-| Invalid state transition | Actions partially check state; many do not | Explicit state machine, transition policy, expected version, transaction |
-| Modify audit evidence | No audit log | Append-only audit records, restricted writer, integrity monitoring and retention |
-| Alter artifact after review | No artifacts yet | Content hash, immutable versions, review references exact version |
+| Change job/quote/checklist/submission by ID | Current client/developer commands use fixed-principal scope, without a general tenant policy or full negative tests | Scoped repository lookups and policy checks on every command |
+| Manipulate price or payout | Amounts are server-generated; admin creates pending simulated earning and buyer acceptance marks the fixture paid | Server-side pricing rules, immutable quote versions, currency, ledger, provider reconciliation |
+| Invalid state transition | Domain transition guards cover current job actions; expected versions and several workflows are absent | Explicit state machine, transition policy, expected version, transaction |
+| Modify audit evidence | Audit rows exist in ordinary mutable SQLite and are recorded after business transactions | Append-only audit records, restricted writer, integrity monitoring and retention |
+| Alter artifact after review | QA report is mutable database-backed text without hash/version binding | Content hash, immutable versions, review references exact version |
 | Malicious migration/build | No control verified | Reviewed migrations, protected branches, reproducible build provenance, least-privilege CI |
 
 ### Repudiation
 
 | Threat | Current exposure | Required control |
 | --- | --- | --- |
-| User denies quote acceptance, claim, review, or delivery | Only mutable domain rows/timestamps | Actor-bound audit events with request ID, before/after state, reason, timestamp |
+| User denies quote acceptance, offer acceptance, review, or delivery | Audit rows record only a selectable demo role/action/job, without authenticated actor, request ID or before/after state | Actor-bound audit events with request ID, before/after state, reason, timestamp |
 | Provider denies/duplicates event | No providers | Persist provider event ID and verified metadata; reconcile against provider API |
 | AI/tool action lacks provenance | Mock functions only | Prompt/schema/model/tool version, input references, output hash, approval actor, result |
-| Operator action untraceable | Current admin action has no actor | Named privileged identity, reason codes, audit trail, periodic access review |
+| Operator action untraceable | Current action records `admin`, not a named authenticated operator | Named privileged identity, reason codes, audit trail, periodic access review |
 
 ### Information disclosure
 
 | Threat | Current exposure | Required control |
 | --- | --- | --- |
-| Cross-client or cross-worker data exposure | Pages deliberately show all fixtures; no tenant model | Organization-scoped queries, assignment ACLs, negative authorization tests |
+| Cross-client or cross-worker data exposure | Fixed client/developer scopes exist; admin is global and no tenant model or negative suite exists | Organization-scoped queries, assignment ACLs, negative authorization tests |
 | ID enumeration/IDOR | CUIDs reduce guessing but do not authorize | Opaque ID plus ownership/assignment check; consistent not-found response |
 | Secrets in notes/prompts/logs | UI warns only; heuristic checks a few words | Input guidance plus redaction/DLP, secret scanning, blocked logging, deletion and rotation response |
 | Signed URL leakage | Not implemented | Short TTL, exact object/method scope, no logging, referrer controls, revoke/version on incident |
@@ -219,8 +220,8 @@ The following gaps are present in the current demo:
 
 | Threat | Current exposure | Required control |
 | --- | --- | --- |
-| Client performs admin/developer action | Actions lack role policy | Central authorization service and command-specific policies |
-| Worker accesses work before assignment | Broad reads and no assignment ACL | Assignment state and ACL checked server-side before metadata or artifact access |
+| Client performs admin/developer action | Demo role policy blocks the action, but the same browser can switch its unauthenticated cookie | Central authorization service and command-specific policies |
+| Worker accesses work before assignment | Fixed worker assignment scope is checked; no authenticated assignment ACL or organization boundary | Assignment state and ACL checked server-side before metadata or artifact access |
 | Prompt requests a privileged tool | No tools today | Typed allowlist, server-side policy, least-privilege token, human confirmation |
 | Runner reaches control plane/cloud metadata | No runner today | Separate account/network, metadata blocked, no control-plane credentials, deny egress |
 | Support role gains broad production access | No production role model | Least privilege, JIT grants, approvals, monitored break-glass path |
@@ -231,7 +232,7 @@ The following gaps are present in the current demo:
 
 **Misuse:** A client changes `/client/jobs/[id]`, a hidden `jobId`, submission ID, checklist item ID, or artifact ID to one belonging to another organization. A worker opens another worker’s assignment. An operator query omits its tenant predicate.
 
-**Current result:** Many reads and writes would disclose or mutate any known fixture resource. This is a launch blocker.
+**Current result:** Client and developer pages/actions generally pair resource IDs with fixed fixture client/developer IDs, and review reads scope developer submissions. This prevents several direct cross-fixture reads/writes. It is still a launch blocker because the cookie is not identity, there are no organizations/memberships, admin is global, policy is distributed, and comprehensive negative tests are absent.
 
 **Controls:**
 
@@ -318,7 +319,7 @@ The following gaps are present in the current demo:
 
 **Misuse:** Two workers claim the same scoped job concurrently, retry a request, or submit stale forms. Admin actions race with resubmission or cancellation.
 
-**Current result:** `claimJob` reads then updates without a conditional write. Last writer can win. Other multi-write actions can partially complete.
+**Current result:** `claimJob` delegates to `acceptOffer`. The action checks a pending, unexpired offer for the fixed qualified/online worker, then conditionally updates that offer and a still-unassigned `QUEUED` job inside one transaction; conflicting counts throw. This removes the prior unconditional read-then-write race in the fixture path. It does not prove production safety: SQLite/Vercel is not durable multi-instance coordination, there is no unique active-assignment constraint, and no concurrent integration test covers retries, expiry, cancellation, or reassignment.
 
 **Controls:**
 
@@ -334,7 +335,7 @@ The following gaps are present in the current demo:
 
 **Misuse:** Replay a valid webhook, forge an event, reorder refund/charge events, alter amount/currency/account, or mark a payout paid merely because work was approved.
 
-**Current result:** There is no payment provider or webhook. `approveJob` creates/updates a fixture `Payout` as `PAID`; this is simulation only and must be relabeled/reworked before any external pilot.
+**Current result:** There is no payment provider or webhook. `approveJob` creates/updates a `PENDING` fixture payout and idempotent pending-earning ledger row; `acceptDelivery` marks that fixture payout `PAID` and appends an idempotent released-earning row. UI and ledger notes label this simulation, but it remains mutable local state with no funds movement or reconciliation.
 
 **Controls before payment integration:**
 
