@@ -4,7 +4,7 @@ export type ProfilePrompt = {
   answer: string;
 };
 
-/** Paid plan tier. Hardware is separate; this is the recurring SaaS layer. */
+/** Paid plan tier. Haprdware is separate; this is the recurring SaaS layer. */
 export type PlanTier = "free" | "pro";
 
 /** Legacy Firestore value from the Nearby+ spike. Read as Pro. */
@@ -212,15 +212,15 @@ export {
   INVITE_STORAGE_KEY,
   inviteCodeFromPath,
   inviteJoinMessage,
-  isInviteCode,
+  isInviteCode
 } from "./invite.js";
 
-export * from "./spatial.js";
-export * from "./spatial-intelligence.js";
-export * from "./work-spots.js";
+export * from "./auth-errors.js";
 export * from "./discovery.js";
 export * from "./observation-network.js";
-export * from "./auth-errors.js";
+export * from "./spatial-intelligence.js";
+export * from "./spatial.js";
+export * from "./work-spots.js";
 
 export {
   applyNationalPhoneInput,
@@ -229,7 +229,7 @@ export {
   phonePlaceholder,
   toE164Phone,
   type PhoneCountry,
-  type PhoneCountryCode,
+  type PhoneCountryCode
 } from "./phone.js";
 
 /** Where the verification email returns the person after they confirm. */

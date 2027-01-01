@@ -5,6 +5,7 @@ import {
   isLocationAccuracyUsable,
   locationPermissionMessage,
   placesFromStoredPreview,
+  type NearbySpatialPlace,
 } from "@nearby/shared";
 import {
   PlaceError,
@@ -283,18 +284,42 @@ test("an empty close search widens once before giving up", async () => {
   assert.ok(result.radiusMeters > 1_000);
 });
 
+function previewPlace(
+  id: string,
+  name: string,
+  distanceMeters: number,
+): NearbySpatialPlace {
+  return {
+    id,
+    zoneId: "zone",
+    name,
+    category: "cafe",
+    latitude: center.latitude,
+    longitude: center.longitude,
+    provider: "openstreetmap",
+    providerPlaceId: id.replace("osm_", "").replace("_", "/"),
+    externalIds: { openstreetmap: id },
+    attributes: {},
+    sources: [
+      {
+        provider: "openstreetmap",
+        providerPlaceId: id,
+        attribution: "© OpenStreetMap contributors",
+        license: "ODbL",
+        sourceUpdatedAt: null,
+      },
+    ],
+    lastSyncedAt: new Date().toISOString(),
+    distanceMeters,
+  };
+}
+
 test("stored place preview is reused only near the same spot", () => {
   const stored = {
     latitude: center.latitude,
     longitude: center.longitude,
     savedAt: Date.now(),
-    places: [
-      {
-        id: "osm_node_1",
-        name: "Near Café",
-        distanceMeters: 40,
-      },
-    ],
+    places: [previewPlace("osm_node_1", "Near Café", 40)],
   };
   assert.equal(
     placesFromStoredPreview(stored, center)?.[0]?.name,
